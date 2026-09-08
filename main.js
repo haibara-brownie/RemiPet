@@ -23,6 +23,9 @@ const BASE_W = 260;
 const BASE_H = 340;
 const SIZE_PRESETS = [['小', 0.5], ['中', 0.65], ['大', 0.85], ['特大', 1.0]];
 const DEFAULT_SCALE = 0.65;
+const DEFAULT_MODEL = 'mao';
+const BUILTIN_MODELS_DIR = path.join(__dirname, 'assets', 'live2d');
+const USER_MODELS_DIR = path.join(os.homedir(), '.remi-pet', 'models'); // 放进来就能换,不用碰仓库
 const AGENTS = ['claude', 'codex'];
 
 // 每只宠一份运行时:core 常驻(便于 server/watcher 绑定),win 随勾选生灭
@@ -78,6 +81,39 @@ function savePetPos(agent, x, y) {
   saveConfig({ pets: { ...(loadConfig().pets || {}), [agent]: { x, y } } });
 }
 
+// —— Live2D 模型:内置目录 + 用户目录,含 *.model3.json 的子目录即一个模型 ——
+function scanModels(dir, source) {
+  const out = [];
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return out; }
+  for (const name of names) {
+    const d = path.join(dir, name);
+    let files = [];
+    try { if (!fs.statSync(d).isDirectory()) continue; files = fs.readdirSync(d); } catch { continue; }
+    const m3 = files.find((f) => f.endsWith('.model3.json'));
+    if (m3) out.push({ name, source, file: path.join(d, m3) });
+  }
+  return out;
+}
+
+function listModels() {
+  // 同名时用户目录优先
+  const user = scanModels(USER_MODELS_DIR, 'user');
+  const builtin = scanModels(BUILTIN_MODELS_DIR, 'builtin').filter((b) => !user.some((u) => u.name === b.name));
+  return [...user, ...builtin];
+}
+
+function currentModelName() {
+  const cfg = loadConfig();
+  return typeof cfg.model === 'string' && cfg.model ? cfg.model : DEFAULT_MODEL;
+}
+
+function modelFileFor(name) {
+  const all = listModels();
+  const hit = all.find((m) => m.name === name) || all.find((m) => m.name === DEFAULT_MODEL) || all[0];
+  return hit ? hit.file : '';
+}
+
 // 渲染层报来内容高度 → 调整窗口:底边固定,向上生长/回缩
 function applyContentSize(agent, bubbleH, actionsH) {
   const rt = runtime[agent];
@@ -99,19 +135,19 @@ function applyContentSize(agent, bubbleH, actionsH) {
 
 // 完整演示:依次展示所有状态和气泡(带序号标签),期间屏蔽该宠的真实事件
 const DEMO_STEPS = [
-  { state: 'idle', animation: 'a', bubble: '【1/13 打招呼】哦?你来了', ms: 6000 },
-  { state: 'thinking', animation: 'e', bubble: '【2/13 思考】唔姆…怎么写比较好', ms: 6000 },
-  { state: 'working', animation: 'b', bubble: '【3/13 翻文件】唔姆…在翻文件', ms: 5000 },
-  { state: 'working', animation: 'd', bubble: '【4/13 敲命令】唰唰唰…在敲命令', ms: 5000 },
-  { state: 'waiting', animation: 'a', bubble: '【5/13 一键批准】蕾米想用 Bash,点下面按钮!', tone: 'warn', permission: { id: 'demo', toolName: 'Bash', count: 1 }, ms: 8000 },
-  { state: 'waiting', animation: 'a', bubble: '【6/13 等回话】蕾米在等你回话哦~', canFocus: true, ms: 6000 },
-  { state: 'thinking', animation: 'c', bubble: '【7/13 被夸奖】嘿嘿…被夸了☆', ms: 5000 },
-  { state: 'compacting', animation: 'b', bubble: '【8/13 压缩上下文】整理一下记忆…', ms: 5000 },
-  { state: 'working', animation: 'b', bubble: '【9/13 上下文预警】唔姆…在翻文件\n(上下文已用 82%)', tone: 'warn', ms: 6000 },
-  { state: 'working', animation: 'e', bubble: '【10/13 召唤小弟】召唤了小弟干活!', ms: 5000 },
-  { state: 'done', animation: 'c', bubble: '【11/13 完工+摘要】写完了!快来验收~\n「已修复登录页的报错,测试全绿」', ms: 8000 },
-  { state: 'error', animation: 'd', bubble: '【12/13 出错】呜哇,出错了…(限流了)', tone: 'error', ms: 6000 },
-  { state: 'sleeping', animation: '0', bubble: '【13/13 睡觉】(平时无气泡)', ms: 5000 },
+  { state: 'idle', animation: 'idle', bubble: '【1/13 打招呼】哦?你来了', ms: 6000 },
+  { state: 'thinking', animation: 'think', bubble: '【2/13 思考】唔姆…怎么写比较好', ms: 6000 },
+  { state: 'working', animation: 'read', bubble: '【3/13 翻文件】唔姆…在翻文件', ms: 5000 },
+  { state: 'working', animation: 'write', bubble: '【4/13 敲命令】唰唰唰…在敲命令', ms: 5000 },
+  { state: 'waiting', animation: 'wait', bubble: '【5/13 一键批准】蕾米想用 Bash,点下面按钮!', tone: 'warn', permission: { id: 'demo', toolName: 'Bash', count: 1 }, ms: 8000 },
+  { state: 'waiting', animation: 'wait', bubble: '【6/13 等回话】蕾米在等你回话哦~', canFocus: true, ms: 6000 },
+  { state: 'thinking', animation: 'happy', bubble: '【7/13 被夸奖】嘿嘿…被夸了☆', ms: 5000 },
+  { state: 'compacting', animation: 'read', bubble: '【8/13 压缩上下文】整理一下记忆…', ms: 5000 },
+  { state: 'working', animation: 'read', bubble: '【9/13 上下文预警】唔姆…在翻文件\n(上下文已用 82%)', tone: 'warn', ms: 6000 },
+  { state: 'working', animation: 'think', bubble: '【10/13 召唤小弟】召唤了小弟干活!', ms: 5000 },
+  { state: 'done', animation: 'done', bubble: '【11/13 完工+摘要】写完了!快来验收~\n「已修复登录页的报错,测试全绿」', ms: 8000 },
+  { state: 'error', animation: 'error', bubble: '【12/13 出错】呜哇,出错了…(限流了)', tone: 'error', ms: 6000 },
+  { state: 'sleeping', animation: 'sleep', bubble: '【13/13 睡觉】(平时无气泡)', ms: 5000 },
 ];
 
 function demoTarget() {
@@ -147,7 +183,7 @@ function buildRealState(agent) {
       return {
         ...g,
         state: 'waiting',
-        animation: 'a',
+        animation: 'wait',
         bubble: `蕾米想用 ${card.toolName}${card.count > 1 ? `(还有 ${card.count - 1} 个在排队)` : ''},批不批?`
           + (card.cwd ? `\n[${path.basename(card.cwd)}]` : ''),
         tone: 'warn',
@@ -221,6 +257,15 @@ function buildTray() {
     },
   }));
 
+  const models = listModels();
+  const modelItems = models.length ? models.map((m) => ({
+    label: m.name + (m.source === 'user' ? '(自定义)' : ''),
+    type: 'radio',
+    checked: m.name === currentModelName(),
+    click: () => switchModel(m.name),
+  })) : [{ label: '没有找到模型(npm run setup)', enabled: false }];
+  modelItems.push({ type: 'separator' }, { label: `自定义模型目录:${USER_MODELS_DIR}`, enabled: false });
+
   const template = [
     { label: `端口 ${serverPort ?? '未启动'} · ${hookStatusLabel()}${ctxLine}`, enabled: false },
     { label: `Claude 今日: ${fmtTokens(usage.tokens)} tokens / $${usage.cost.toFixed(2)}`, enabled: false },
@@ -240,6 +285,7 @@ function buildTray() {
       }
     } },
     { label: '尺寸', submenu: sizeItems },
+    { label: '模型', submenu: modelItems },
     { label: '回到默认位置', click: () => {
       for (const agent of AGENTS) {
         const win = runtime[agent].win;
@@ -290,7 +336,7 @@ function createPet(agent) {
   });
   win.setAlwaysOnTop(true, 'floating');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  win.loadFile(path.join(__dirname, 'renderer', 'pet.html'), { query: { agent } });
+  win.loadFile(path.join(__dirname, 'renderer', 'pet.html'), { query: { agent, model: modelFileFor(currentModelName()) } });
 
   let saveTimer = null;
   win.on('moved', () => {
@@ -314,6 +360,19 @@ function destroyPet(agent) {
   if (rt.win && !rt.win.isDestroyed()) rt.win.destroy();
   rt.win = null;
   rt.ready = false;
+}
+
+function switchModel(name) {
+  saveConfig({ model: name });
+  const file = modelFileFor(name);
+  for (const agent of AGENTS) {
+    const rt = runtime[agent];
+    if (!rt.win || rt.win.isDestroyed()) continue;
+    rt.ready = false;
+    rt.extra = 0;
+    rt.win.loadFile(path.join(__dirname, 'renderer', 'pet.html'), { query: { agent, model: file } });
+  }
+  buildTray();
 }
 
 function toggleAgent(agent, on) {

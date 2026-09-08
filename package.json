@@ -1,7 +1,7 @@
 {
   "name": "remi-pet",
   "version": "0.1.0",
-  "description": "Spine 桌宠 — 实时监控 Claude Code 状态(素材自备)",
+  "description": "Live2D 桌宠 — 实时监控 Claude Code 状态(素材自备)",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -10,7 +10,9 @@
     "uninstall-hook": "node hook/install.js uninstall",
     "gen-icon": "electron scripts/gen-icon.js",
     "build:mac": "electron-builder --mac",
-    "gen-assets": "node scripts/gen-assets.js"
+    "setup": "node scripts/setup-live2d.js",
+    "postinstall": "node scripts/setup-live2d.js",
+    "sheet": "electron scripts/sheet-main.js"
   },
   "build": {
     "appId": "com.browniehaibara.remi-pet",
@@ -26,8 +28,9 @@
       "hook/**/*",
       "renderer/**/*",
       "assets/tray.png",
+      "vendor/**/*",
+      "assets/live2d/**/*",
       "node_modules/**/*",
-      "!assets/spine/**",
       "!scripts/**",
       "!test/**",
       "!dist/**"
@@ -63,9 +66,6 @@
       "identity": "-"
     }
   },
-  "dependencies": {
-    "@esotericsoftware/spine-player": "~4.2.0"
-  },
   "devDependencies": {
     "electron": "^33.0.0",
     "electron-builder": "^26.15.3"
@@ -75,5 +75,9 @@
     "url": "https://github.com/haibara-brownie/RemiPet.git"
   },
   "license": "MIT",
-  "author": "haibara-brownie"
+  "author": "haibara-brownie",
+  "dependencies": {
+    "pixi-live2d-display": "0.4.0",
+    "pixi.js": "6.5.10"
+  }
 }

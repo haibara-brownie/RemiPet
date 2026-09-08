@@ -1,6 +1,6 @@
 'use strict';
 
-// 生成 .app 图标:渲染蕾米(0 号姿势)整体截图 → 方形留白 → 多尺寸 iconset → icns。
+// 生成 .app 图标:渲染人物(idle 动作定格)整体截图 → 方形留白 → 多尺寸 iconset → icns。
 // 用法: npx electron scripts/gen-icon.js
 
 const { app, BrowserWindow } = require('electron');
@@ -19,13 +19,15 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({
     width: 512, height: 512, show: true, frame: false, transparent: true, hasShadow: false,
   });
-  // 只要人物,不要气泡:直接渲染一个铺满的 spine 画布
+  // 只要人物,不要气泡:直接渲染一个铺满的画布
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'pet.html'), { query: { icon: '1' } });
   for (let i = 0; i < 100; i++) {
     if (await win.webContents.executeJavaScript('window.__ready')) break;
     await sleep(100);
   }
-  await win.webContents.executeJavaScript("window.__seek('0', 0)");
+  await win.webContents.executeJavaScript("window.__setAnim('idle')");
+  await sleep(900);
+  await win.webContents.executeJavaScript("window.__pause(true)");
   await sleep(400);
   const shot = await win.webContents.capturePage();
   const basePng = path.join(assets, 'icon.png');

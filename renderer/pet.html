@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>RemiPet</title>
-<link rel="stylesheet" href="../node_modules/@esotericsoftware/spine-player/dist/spine-player.css">
 <style>
   html, body {
     margin: 0; padding: 0; overflow: hidden;
@@ -87,8 +86,9 @@
     border-top: 8px solid #b03a4a;
   }
 
-  /* 人物区:可收缩但有下限,保证永远看得见蕾米 */
-  #player { flex: 1 1 auto; min-height: 44%; -webkit-app-region: drag; }
+  /* 人物区:可收缩但有下限,保证永远看得见人物 */
+  #player { flex: 1 1 auto; min-height: 44%; position: relative; -webkit-app-region: drag; }
+  #player canvas { display: block; width: 100%; height: 100%; }
 
   /* 脚边小名牌:悬浮层,不占布局空间(占了会把人物挤小、自己还被挤出窗口) */
   #nametag {
@@ -118,11 +118,8 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent 100%);
   }
-  /* 图标生成模式:藏掉气泡按钮和名牌,人物铺满 */
+  /* 图标生成/对照表模式:藏掉气泡按钮和名牌,人物铺满 */
   body.icon-mode #bubble, body.icon-mode #actions, body.icon-mode #nametag { display: none !important; }
-  /* spine-player 默认样式带背景和边框,全部干掉 */
-  #player .spine-player { background: transparent !important; }
-  .spine-player-canvas { background: transparent !important; }
 </style>
 </head>
 <body>
@@ -136,8 +133,10 @@
     <div id="player"></div>
     <div id="nametag"></div>
   </div>
-  <script src="../node_modules/@esotericsoftware/spine-player/dist/iife/spine-player.js"></script>
-  <script src="spine-data.js"></script>
+  <!-- 加载顺序固定:Cubism Core(专有,setup 下载)→ PixiJS → pixi-live2d-display(Cubism 4 bundle) -->
+  <script src="../vendor/live2dcubismcore.min.js"></script>
+  <script src="../node_modules/pixi.js/dist/browser/pixi.min.js"></script>
+  <script src="../node_modules/pixi-live2d-display/dist/cubism4.min.js"></script>
   <script src="pet.js"></script>
 </body>
 </html>

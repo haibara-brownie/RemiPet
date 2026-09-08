@@ -26,30 +26,29 @@ const BUSY_TTL_MS = 10 * 60 * 1000;
 // 全局空闲多久后进入打瞌睡
 const SLEEPY_AFTER_MS = 10 * 60 * 1000;
 
-// 状态 → Spine 动画(数组则随机挑一个)
-// 动画语义(逐帧核实,见 /tmp/remi_frames):
-//   0=静止看书  a=安静看书(呼吸感)  a_win=执笔抵嘴微笑回味
-//   b=低头执笔慢写/记录  c=闭眼把书凑近脸陶醉  d=挥笔狂写冒汗(赶稿)
-//   d_win=狂写→停笔得意一笑  e=执笔悬停沉思  light=发光特效层(叠加)
+// 状态 → 语义动作键(数组则随机挑一个)。渲染层再按模型目录里的 pet.json
+// 把动作键映射成该模型的 motion / expression / 参数 —— 后端不知道任何模型细节。
+//   idle 待机  think 沉思  read 翻资料  write 狂写  wait 等你  done 完工得意
+//   error 出错慌张  sleep 打瞌睡  happy 被夸  shy 被谢害羞  sad 被凶委屈
 const STATE_ANIM = {
-  idle: ['a'],
-  thinking: ['e'],     // 酝酿/组织语言:执笔沉思
-  working: ['b'],      // 默认;实际按工具类型选,见 toolAnim()
-  compacting: ['b'],   // 整理笔记
-  waiting: ['a'],      // 安静等你,靠气泡提醒
-  done: ['c'],         // 陶醉欣赏成品(渲染层叠 light 发光)
-  error: ['d'],        // 手忙脚乱冒汗 + 红色气泡
-  sleeping: ['0'],
+  idle: ['idle'],
+  thinking: ['think'],
+  working: ['read'],       // 默认;实际按工具类型选,见 toolAnim()
+  compacting: ['read'],
+  waiting: ['wait'],
+  done: ['done'],
+  error: ['error'],
+  sleeping: ['sleep'],
 };
 
-// 写/执行类工具=狂写 d,读/搜类=边看边记 b
+// 写/执行类工具=狂写 write,读/搜类=边看边记 read
 // (前半是 Claude Code 工具名,后半是 Codex 工具名,两边不冲突,共用一张表)
 const WRITE_TOOLS = new Set([
   'Bash', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit',
   'TodoWrite', 'TaskCreate', 'TaskUpdate',
   'exec', 'exec_command', 'write_stdin', 'apply_patch', 'js',
 ]);
-function toolAnim(toolName) { return WRITE_TOOLS.has(toolName) ? 'd' : 'b'; }
+function toolAnim(toolName) { return WRITE_TOOLS.has(toolName) ? 'write' : 'read'; }
 
 // 状态 → 气泡文案(null 表示不显示气泡)
 const STATE_BUBBLE = {
@@ -68,7 +67,7 @@ const EMOTION_BUBBLE = {
   thanks: ['小事一桩,不用谢~', '为你效劳是本小姐的荣幸'],
   scold: ['呜…对不起嘛', '这、这次一定好好写!'],
 };
-const EMOTION_ANIM = { praise: 'c', thanks: 'a_win', scold: 'd' };
+const EMOTION_ANIM = { praise: 'happy', thanks: 'shy', scold: 'sad' };
 
 // API 错误类型中文化
 const ERROR_ZH = {

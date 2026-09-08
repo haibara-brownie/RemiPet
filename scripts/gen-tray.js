@@ -1,6 +1,6 @@
 'use strict';
 
-// 生成托盘图标:透明窗口渲染 0 号姿势,截图后裁头部区域缩到 32px,
+// 生成托盘图标:透明窗口渲染 idle 动作定格,截图后裁头部区域缩到 32px,
 // 存 assets/tray.png(Windows/Linux 托盘用;mac 用 🦇 文字标)。
 // 用法: npx electron scripts/gen-tray.js
 
@@ -19,7 +19,9 @@ app.whenReady().then(async () => {
     if (await win.webContents.executeJavaScript('window.__ready')) break;
     await sleep(100);
   }
-  await win.webContents.executeJavaScript("window.__seek('0', 0)");
+  await win.webContents.executeJavaScript("window.__setAnim('idle')");
+  await sleep(900);
+  await win.webContents.executeJavaScript("window.__pause(true)");
   await sleep(300);
   const img = await win.webContents.capturePage();
   const { width, height } = img.getSize();

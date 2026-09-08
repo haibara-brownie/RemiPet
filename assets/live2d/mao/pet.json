@@ -1,0 +1,18 @@
+{
+  "_comment": "语义动作 → Mao 的 motion/expression/参数。映射依据 npm run sheet 的对照表逐张核对,不是猜的。",
+  "scale": 1.6,
+  "offsetY": 0.42,
+  "actions": {
+    "idle":  { "expression": "exp_01" },
+    "think": { "motion": ["TapBody", 2], "loop": true,  "expression": "exp_05" },
+    "read":  { "motion": ["Idle", 1],    "loop": true,  "expression": "exp_01" },
+    "write": { "motion": ["TapBody", 0], "loop": true,  "expression": "exp_04" },
+    "wait":  { "motion": ["Idle", 0],    "loop": true,  "expression": "exp_05" },
+    "done":  { "motion": ["TapBody", 4], "loop": false, "expression": "exp_02" },
+    "error": { "motion": ["Idle", 0],    "loop": true,  "expression": "exp_07" },
+    "sleep": { "expression": "exp_03", "params": { "ParamEyeLOpen": 0, "ParamEyeROpen": 0, "ParamMouthUp": 0 } },
+    "happy": { "motion": ["TapBody", 3], "loop": false, "expression": "exp_02" },
+    "shy":   { "motion": ["TapBody", 1], "loop": false, "expression": "exp_06" },
+    "sad":   { "motion": ["Idle", 0],    "loop": false, "expression": "exp_08" }
+  }
+}

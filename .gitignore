@@ -2,14 +2,15 @@
 node_modules/
 dist/
 
-# ⚠️ 美术素材一律不入库 —— 角色 IP 与素材作者的权利都不属于本项目。
-# 使用者请自备 Spine 素材,详见 README「准备素材」。
-assets/spine/
-renderer/spine-data.js
+# 图标是 Mao 的渲染图(与 docs/ 里的演示 GIF 同一性质:作品中使用示例数据,
+# 而非再分发模型文件),入库让 npm run build:mac 开箱即用。中间产物不入库。
 assets/icon.png
-assets/icon.icns
-assets/tray.png
 
 # 本机运行时数据
 *.log
 .DS_Store
+
+# Live2D:Core 与示例模型由 npm run setup 从官方来源下载,不入库;只保留我们写的映射
+vendor/
+assets/live2d/*/*
+!assets/live2d/*/pet.json

@@ -20,31 +20,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CLIP_FPS = 8;
 const CLIP_W = 130;
 const CLIP_H = 170;
-const CLIPS = ['0', 'a', 'a_win', 'b', 'c', 'd', 'd_win', 'e'];
+const CLIPS = ['idle', 'think', 'read', 'write', 'wait', 'done', 'error', 'sleep', 'happy', 'shy', 'sad'];
 
 // —— 功能演示:带气泡和按钮 ——
 const SCENE_FPS = 10;
 const SCENE_SCALE = 0.72;
 const SCENES = {
   workflow: [
-    { anim: 'e', bubble: '唔姆…怎么写比较好', sec: 2.0 },
-    { anim: 'b', bubble: '唔姆…在翻文件', sec: 1.8 },
-    { anim: 'd', bubble: '唰唰唰…在敲命令', sec: 2.0 },
-    { anim: 'c', bubble: '哼哼,完工了哦☆\n「已修复登录页的报错,测试全绿」', sec: 2.8 },
+    { anim: 'think', bubble: '唔姆…怎么写比较好', sec: 2.0 },
+    { anim: 'read', bubble: '唔姆…在翻文件', sec: 1.8 },
+    { anim: 'write', bubble: '唰唰唰…在敲命令', sec: 2.0 },
+    { anim: 'done', bubble: '哼哼,完工了哦☆\n「已修复登录页的报错,测试全绿」', sec: 2.8 },
   ],
   permission: [
-    { anim: 'd', bubble: '唰唰唰…在敲命令', sec: 1.6 },
-    { anim: 'a', bubble: '蕾米想用 Bash,批不批?', tone: 'warn',
+    { anim: 'write', bubble: '唰唰唰…在敲命令', sec: 1.6 },
+    { anim: 'wait', bubble: '蕾米想用 Bash,批不批?', tone: 'warn',
       actions: { permission: { id: 'demo' }, canFocus: false }, sec: 3.4 },
-    { anim: 'd', bubble: '唰唰唰…在敲命令', sec: 1.8 },
+    { anim: 'write', bubble: '唰唰唰…在敲命令', sec: 1.8 },
   ],
   waiting: [
-    { anim: 'a', bubble: '蕾米在等你回话哦~\n(上下文已用 82%)', tone: 'warn',
+    { anim: 'wait', bubble: '蕾米在等你回话哦~\n(上下文已用 82%)', tone: 'warn',
       actions: { permission: null, canFocus: true }, sec: 3.2 },
   ],
   emotion: [
-    { anim: 'c', bubble: '嘿嘿…被夸了☆', sec: 2.4 },
-    { anim: 'd', bubble: '呜哇,出错了…(限流了)', tone: 'error', sec: 2.4 },
+    { anim: 'happy', bubble: '嘿嘿…被夸了☆', sec: 2.4 },
+    { anim: 'error', bubble: '呜哇,出错了…(限流了)', tone: 'error', sec: 2.4 },
   ],
 };
 
@@ -83,7 +83,7 @@ async function recordClips(win) {
   await sleep(400);
   for (const anim of CLIPS) {
     const dur = await win.webContents.executeJavaScript(
-      `window.__player.skeleton.data.findAnimation(${JSON.stringify(anim)}).duration`);
+      `window.__actionDuration(${JSON.stringify(anim)})`);
     // 录满一个周期,GIF 循环起来才无缝(静止动画只需 1 帧)
     const frames = dur > 0 ? Math.max(2, Math.round(dur * CLIP_FPS)) : 1;
     const dir = path.join(OUT, `clip-${anim}`);
