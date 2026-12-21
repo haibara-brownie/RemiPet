@@ -1,5 +1,7 @@
 # RemiPet 🦇
 
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](LICENSE)
+
 一个实时盯着 **Claude Code** 的桌宠:它会随 agent 的状态换动作(酝酿 / 动笔 / 翻资料 / 等你授权 / 完工 / 出错),把回复摘要弹成气泡,在上下文吃紧时预警,并在托盘里给出今日 token 用量与花费。需要授权时可以**直接在桌宠上一键批准或拒绝**,不用切回终端。
 
 托盘里还能勾出**第二只宠**,只读监视 **Codex**(CLI / ChatGPT App / VS Code 集成,同一只宠全覆盖):状态动画、回复摘要、上下文预警、「去回复」都有,详见[监听 Codex](#监听-codexcli--chatgpt-app--vs-code)。两只宠靠气泡配色(红 / 绿)和脚边小名牌区分。
@@ -163,9 +165,11 @@ shared/states.js   状态词表、优先级、动画映射、台词的唯一事�
 
 ## 许可与素材权利 ⚠️
 
-**代码**:MIT(见 `LICENSE`)。
+本项目的原创代码采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，源码可见。第 2 条不向 Anthropic 及该条定义的其他排除方授予任何使用权。其他用户遵守许可条款即可商用。独立用户为与 Anthropic 无关的目的使用本项目时，可以自行选择工具，但这不会赋予 Anthropic 任何权利。
 
-**不提供预构建安装包**,只开源代码——原因是下面两条,不是懒。自己 clone、自备素材、本地构建自用不受影响。
+该许可仅适用于代码，不涵盖美术素材或 Spine Runtimes。
+
+本项目**不提供预构建安装包**。请自备素材，并遵守以下许可要求。
 
 **素材**:不在本仓库内。使用者自备,并自行确保拥有相应授权。几种常见情形:
 
@@ -175,6 +179,6 @@ shared/states.js   状态词表、优先级、动画映射、台词的唯一事�
 
 自己本地跑一个桌宠自娱,和把素材打包分发出去,是完全不同的两件事。本仓库的演示 GIF 属于运行效果展示(性质接近游戏截图),不含可复用的素材文件。
 
-**Spine Runtimes**:本项目用 `@esotericsoftware/spine-player` 渲染骨骼动画,其许可**不是** MIT。Spine Runtimes License Agreement 要求**每一位使用者自行持有有效的 Spine Editor 许可证**,且任何形式的再分发都必须附带该许可与版权声明。这是本项目不提供安装包的直接原因。详见 `THIRD-PARTY-NOTICES.md`。
+**Spine Runtimes**:本项目用 `@esotericsoftware/spine-player` 渲染骨骼动画,它适用独立许可。Spine Runtimes License Agreement 要求**每一位使用者自行持有有效的 Spine Editor 许可证**,且任何形式的再分发都必须附带该许可与版权声明。这是本项目不提供安装包的直接原因。详见 [第三方许可声明](THIRD-PARTY-NOTICES.md)。
 
 灵感来自 [LLMPET](https://github.com/myunwang/LLMPET)——研究了它接入 Claude Code hook 的机制,本仓库代码为独立实现。
