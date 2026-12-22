@@ -1,8 +1,8 @@
-# 第三方许可声明
+# 第三方许可声明（历史 Spine 版本，当前构建不含 Spine）
 
 ## Spine Runtimes（@esotericsoftware/spine-player, spine-webgl, spine-core）
 
-本项目使用 Spine Runtimes 渲染骨骼动画。其许可**不是** MIT，而是
+早期版本使用 Spine Runtimes 渲染骨骼动画。其许可**不是** MIT，而是
 Spine Runtimes License Agreement，有两条硬性要求：
 
 1. **每一位使用者必须自行持有有效的 Spine Editor 许可证**

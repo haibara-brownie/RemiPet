@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src blob:; base-uri 'none'; object-src 'none'">
 <title>RemiPet</title>
-<link rel="stylesheet" href="../node_modules/@esotericsoftware/spine-player/dist/spine-player.css">
 <style>
   html, body {
     margin: 0; padding: 0; overflow: hidden;
@@ -29,7 +29,7 @@
     min-height: 24px;
     max-height: 60%;
     margin: 6px auto 0;
-    max-width: calc(100vw - 20px);
+    max-width: calc(100% - 20px);
     padding: 6px 10px;
     background: rgba(255, 255, 255, 0.96);
     border: 2px solid #b03a4a;
@@ -66,8 +66,10 @@
   }
   #actions.show { display: flex; }
   #actions button {
+    -webkit-app-region: no-drag;
     font-family: inherit;
     font-size: 12px;
+    white-space: nowrap;
     padding: 4px 12px;
     border-radius: 12px;
     border: 2px solid #b03a4a;
@@ -75,6 +77,15 @@
     color: #3a2a2e;
     cursor: pointer;
     box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  }
+  /* 三个按钮并排时为 130/169 px 小窗留出边距，保留高度和 no-drag 区。 */
+  @media (max-width: 179px) {
+    #actions.triple { gap: 4px; }
+    #actions.triple button { padding-inline: 7px; }
+  }
+  @media (max-width: 149px) {
+    #actions.triple { gap: 3px; }
+    #actions.triple button { padding-inline: 3px; }
   }
   #actions button:hover { filter: brightness(0.94); }
   #actions button:active { transform: translateY(1px); }
@@ -87,8 +98,9 @@
     border-top: 8px solid #b03a4a;
   }
 
-  /* 人物区:可收缩但有下限,保证永远看得见蕾米 */
-  #player { flex: 1 1 auto; min-height: 44%; -webkit-app-region: drag; }
+  /* 人物区由剩余空间决定，画布的像素尺寸不能反过来参与 flex 布局。 */
+  #player { flex: 1 1 0; min-height: 44%; position: relative; -webkit-app-region: drag; }
+  #player canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 
   /* 脚边小名牌:悬浮层,不占布局空间(占了会把人物挤小、自己还被挤出窗口) */
   #nametag {
@@ -118,11 +130,28 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent 100%);
   }
-  /* 图标生成模式:藏掉气泡按钮和名牌,人物铺满 */
+  /* 图标生成/对照表模式:藏掉气泡按钮和名牌,人物铺满 */
   body.icon-mode #bubble, body.icon-mode #actions, body.icon-mode #nametag { display: none !important; }
-  /* spine-player 默认样式带背景和边框,全部干掉 */
-  #player .spine-player { background: transparent !important; }
-  .spine-player-canvas { background: transparent !important; }
+
+  #pat { position:absolute; z-index:2; inset:0; width:100%; height:100%; padding:0; margin:0; touch-action:none; appearance:none;
+    cursor:pointer; -webkit-app-region:no-drag; border:none; background:transparent; }
+  body.elastic #stage {inset:var(--pad);}
+  body.elastic #player canvas,body.elastic #pat {
+    top:calc(0px - var(--pad));left:calc(0px - var(--pad));
+    width:calc(100% + 2 * var(--pad));height:calc(100% + 2 * var(--pad));
+  }
+  body.elastic #actions,body.elastic #bubble {position:relative;z-index:6}
+  body.elastic #player canvas {pointer-events:none}
+  body.elastic.small #actions.triple {gap:3px}
+  body.elastic.small #actions.triple button {padding-inline:3px}
+:root:has(body.sample){color-scheme:light dark;background:#edeafa}
+@media(prefers-color-scheme:dark){:root:has(body.sample){background:#353348}}
+body.sample #nametag {display:none}
+body.sample #player {-webkit-app-region:no-drag}
+body.sample.elastic #stage {inset:auto;left:50%;top:50%;width:169px;height:221px;margin:-110.5px 0 0 -84.5px}
+body.sample.elastic #pat {position:fixed;inset:0;width:100vw;height:100vh;cursor:grab;touch-action:none;-webkit-app-region:no-drag}
+body.sample.elastic #pat:active {cursor:grabbing}
+body.sample #player canvas {transform-origin:center}
 </style>
 </head>
 <body>
@@ -136,8 +165,13 @@
     <div id="player"></div>
     <div id="nametag"></div>
   </div>
-  <script src="../node_modules/@esotericsoftware/spine-player/dist/iife/spine-player.js"></script>
-  <script src="spine-data.js"></script>
+  <!-- 加载顺序固定:Cubism Core(专有)→ PixiJS → pixi-live2d-display(Cubism 4 bundle) -->
+  <script src="../vendor/live2dcubismcore.min.js"></script>
+  <script src="../vendor/pixi.min.js"></script>
+  <script src="../vendor/cubism4.min.js"></script>
+  <script src="sitting.js"></script>
+  <script src="limits.js"></script>
+  <script src="jelly.js"></script>
   <script src="pet.js"></script>
 </body>
 </html>

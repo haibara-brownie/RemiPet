@@ -13,20 +13,23 @@ const CTX_SHOW_TOKENS = 150000;          // 上下文用量超过该值开始在
 const CTX_WARN_PERCENT = 75;             // percent 有真凭据且超过该值才转 warn(避免窗口猜错误报)
 
 class Core extends EventEmitter {
-  constructor() {
+  constructor(provider=null) {
     super();
+    this.provider=provider;
+    this.selectedId=null;
     this.sessions = new Map(); // sid → {state, bubble, tone, cwd, terminal, contextPercent, lastEventMs, expiresAt, anim}
     this.lastActivityMs = Date.now();
     this.timer = setInterval(() => this.tick(), 1000);
     this.timer.unref?.();
     this.lastEmitted = null;
+    this.sequence = 0;
   }
 
   // hook POST 进来的事件体
   handleEvent(body) {
     const sid = body.session_id;
     const now = Date.now();
-    this.lastActivityMs = now;
+    if(!this.selectedId||sid===this.selectedId)this.lastActivityMs=now;
 
     if (body.event === 'SessionEnd') {
       this.sessions.delete(sid);
@@ -38,10 +41,16 @@ class Core extends EventEmitter {
     const state = body.state;
     const sess = this.sessions.get(sid) || {};
     const entering = sess.state !== state;
+    if (entering || body.emotion) { sess.serial=++this.sequence; sess.since=now; }
     sess.state = state;
     sess.lastEventMs = now;
     if (body.cwd) sess.cwd = body.cwd;
-    if (body.terminal) sess.terminal = body.terminal;
+    if(this.provider==='claude') {
+      // IDs belong to the event, not to the last active tab or the caller's directory.
+      const meta=body.terminal || sess.terminal || {};
+      sess.terminal={provider:'claude',sessionId:sid,bundle_id:meta.bundle_id,tty:meta.tty,
+        term_program:meta.term_program,tmux:!!meta.tmux};
+    } else if(body.terminal) sess.terminal=body.terminal;
     if (body.context) {
       sess.contextTokens = body.context.used ?? null;
       sess.contextPercent = body.context.percent ?? null;
@@ -85,6 +94,7 @@ class Core extends EventEmitter {
     // 动画:working 按工具类型;情绪反应临时换装;其余进入状态时定格
     if (state === 'working') sess.anim = S.toolAnim(body.tool_name);
     else if (state === 'thinking' && sess.emotionAnim) { sess.anim = sess.emotionAnim; sess.emotionAnim = null; }
+    else if (state==='thinking') sess.anim='think';
     else if (entering || !sess.anim) sess.anim = S.pick(S.STATE_ANIM[state] || S.STATE_ANIM.idle);
 
     // 到期回落
@@ -110,10 +120,11 @@ class Core extends EventEmitter {
     const now = Date.now();
     let dirty = false;
     for (const [sid, sess] of this.sessions) {
-      if (now - sess.lastEventMs > SESSION_STALE_MS) { this.sessions.delete(sid); dirty = true; continue; }
+      if (now - sess.lastEventMs >= SESSION_STALE_MS) { this.sessions.delete(sid); dirty = true; continue; }
       if (sess.expiresAt && now >= sess.expiresAt) {
         sess.state = 'idle';
         sess.bubble = null;
+        sess.tone = 'info';
         sess.anim = S.pick(S.STATE_ANIM.idle);
         sess.expiresAt = null;
         dirty = true;
@@ -124,7 +135,14 @@ class Core extends EventEmitter {
 
   // 优先级高者胜;同级比谁刚有动静 —— 否则一个早开的会话会一直冒充「当前会话」,
   // 气泡和「去回复」都归它(codex 侧没有 SessionEnd,老会话要挂满一小时才被遗忘)
+  select(id){
+    this.selectedId=id;
+    this.lastActivityMs=this.winner()?.lastEventMs||0;
+    this.poke();
+  }
+
   winner() {
+    if(this.selectedId)return this.sessions.get(this.selectedId)||null;
     let winner = null;
     let best = -1;
     for (const sess of this.sessions.values()) {
@@ -143,7 +161,7 @@ class Core extends EventEmitter {
       return { state: 'sleeping', animation: S.STATE_ANIM.sleeping[0], bubble: null, tone: 'info' };
     }
     let bubble = winner.bubble || null;
-    if (bubble && this.sessions.size > 1 && winner.cwd) {
+    if (!this.selectedId && bubble && this.sessions.size > 1 && winner.cwd) {
       bubble = `[${path.basename(winner.cwd)}] ${bubble}`;
     }
     // 上下文提醒在展示时才拼接(存起来会被同状态的后续事件反复追加成好几行):
@@ -158,6 +176,8 @@ class Core extends EventEmitter {
     return {
       state: winner.state,
       animation: winner.anim,
+      serial: winner.serial,
+      since: winner.since,
       bubble,
       tone,
       terminal: winner.terminal || null,

@@ -1,184 +1,77 @@
-# RemiPet 🦇
+# RemiPet
 
-[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](LICENSE)
+一个常驻菜单栏或系统托盘的桌面伙伴。它从本机客户端接收状态，读、写、等待和完成时会切换不同动作。可以按住、连续点按或快速拖动，在设置里调整弹性手感。
 
-一个实时盯着 **Claude Code** 的桌宠:它会随 agent 的状态换动作(酝酿 / 动笔 / 翻资料 / 等你授权 / 完工 / 出错),把回复摘要弹成气泡,在上下文吃紧时预警,并在托盘里给出今日 token 用量与花费。需要授权时可以**直接在桌宠上一键批准或拒绝**,不用切回终端。
+当前版本使用固定蕾米模型。公开仓库提供程序源码和独立验证包构建方法。模型、贴图、动作用数据、Cubism SDK 和 Core 由有权使用这些文件的构建者在本地提供。没有这些输入也能测试和打包。历史 Spine 版见 [原始代码](https://github.com/haibara-brownie/RemiPet/tree/4b8b667)，旧演示图只代表历史版本。
 
-托盘里还能勾出**第二只宠**,只读监视 **Codex**(CLI / ChatGPT App / VS Code 集成,同一只宠全覆盖):状态动画、回复摘要、上下文预警、「去回复」都有,详见[监听 Codex](#监听-codexcli--chatgpt-app--vs-code)。两只宠靠气泡配色(红 / 绿)和脚边小名牌区分。
+## 从公开源码验证
 
-> ⚠️ **随缘更新**。自用的小玩意儿,想到什么加什么,没有路线图、没有版本承诺、不保证向后兼容。issue 和 PR 看到了会看,但不保证响应速度——你 fork 走自己改可能更快。
+使用 Node.js 24 和 npm，先安装锁定的构建依赖。在 **macOS Apple Silicon** 或 **Windows x64** 上选择本机对应命令。
 
-> ⚠️ **本仓库只有代码,不含美术素材,也不提供预构建安装包。** 角色形象与 Spine 素材的权利都不属于本项目,你需要自备素材;不提供安装包的原因见 [许可与素材权利](#许可与素材权利-)。
+~~~sh
+npm ci
+npm test
+npm run build:mac
+~~~
 
-<p align="center">
-  <img src="docs/workflow.gif" width="200" alt="状态流转:酝酿 → 翻资料 → 动笔 → 完工">
-  <img src="docs/permission.gif" width="200" alt="一键批准权限">
-  <img src="docs/waiting.gif" width="200" alt="等你回话与去回复按钮">
-</p>
-<p align="center"><sub>左:一轮任务里的状态流转 · 中:一键批准权限 · 右:等你回话 + 「去回复」</sub></p>
+Windows 将最后一行换成 `npm run build:win`。在打包的同一台目标平台执行 `node scripts/smoke.cjs`，会启动已打包的验证窗口，核实页面和预加载脚本就绪后自动退出。直接运行 `npm start` 也可查看验证界面。
 
-## 状态 × 动作
-
-| 动作 | 状态 | 什么时候出现 |
+|目标|公开验证 ZIP|本地完整 ZIP|
 |---|---|---|
-| <img src="docs/anim-e.gif" width="80" alt="执笔沉思"> | ✍️ **thinking 酝酿** | 收到你的提示词,正在想怎么写——执笔悬在纸上不动 |
-| <img src="docs/anim-d.gif" width="80" alt="挥笔狂写"> | ⚡️ **working 动手** | Bash / Edit / Write 等输出类工具——挥笔狂写还冒汗 |
-| <img src="docs/anim-b.gif" width="80" alt="低头记录"> | 📖 **working 翻资料** | Read / Grep / Glob / Web 等阅读类工具——低头边看边记 |
-| <img src="docs/anim-a.gif" width="80" alt="安静看书"> | 🖐 **waiting 等你** | 等你批准权限,或等你回话——安静看书,靠气泡和按钮提醒 |
-| <img src="docs/anim-c.gif" width="80" alt="欣赏成品"> | 🎉 **done 完工** | 一轮任务干完,气泡附上回复摘要——把成品凑到脸前陶醉 |
-| <img src="docs/anim-d.gif" width="80" alt="手忙脚乱"> | 💥 **error 出错** | 工具失败或 API 报错,气泡转红并标出错误类型 |
-| <img src="docs/anim-b.gif" width="80" alt="整理记录"> | 🧹 **compacting 整理记忆** | 压缩上下文时 |
-| <img src="docs/anim-a_win.gif" width="80" alt="回味微笑"> | 💗 **被夸 / 被谢** | 提示词里夸她或谢她——执笔抵着嘴角偷笑 |
-| <img src="docs/anim-0.gif" width="80" alt="静静看书"> | 😴 **sleeping 休息** | 会话结束,或空闲 10 分钟——自己静静看书,不弹气泡 |
+|macOS arm64|dist/check/mac/RemiPet-Check-arm64.zip|dist/full/mac/RemiPet-arm64.zip|
+|Windows x64|dist/check/win/RemiPet-Check-win-x64.zip|dist/full/win/RemiPet-win-x64.zip|
 
-多个会话同时跑时按优先级(出错 > 等授权 > 干活 > 酝酿)展示,气泡带 `[项目名]` 前缀。托盘菜单里还有:监听 Claude / Codex 勾选、今日用量、尺寸调节、开机自启、完整演示(一次过完所有状态)。全程本地,不联网。
+验证包用无角色的标签检查 Electron 外壳、托盘、渲染页与 IPC，使用临时配置，不连接真实客户端，无法验收角色动画。Actions 中的 **Verify packages** 只允许手动运行，仅构建和启动验证包，不上传产物。所有 ZIP 旁会生成同名 .sha256。构建命令不发布。
 
-## 它怎么接进 Claude Code
+## 本地完整构建
 
-装的时候往 `~/.claude/settings.json` 注册两类 hook(**合并写入,不动你已有的 hook**,首次改动前先备份):
+准备一个位于仓库**之外**的可信目录。不要把它放进工作树或 CI。目录下应有以下文件。
 
-- **命令 hook**(11 个生命周期事件):`SessionStart / UserPromptSubmit / PreToolUse / PostToolUse / SubagentStop / Stop / StopFailure / Notification / PreCompact / PostCompact / SessionEnd` 触发 `hook/remi-hook.js`,它读 stdin 和 transcript 尾巴,POST 一个状态包给本地 server(`127.0.0.1:41560` 起)。
-- **PermissionRequest HTTP hook(阻塞式)**:Claude Code 要权限时 POST `/permission` 并挂起连接,等桌宠回 `allow` / `deny`。
+~~~text
+integrity.json
+assets/live2d/Remi/
+  pet.json  model.model3.json  model.cdi3.json  model.moc3
+  textures/0.png ... （从零连续编号）
+  motions/{Idle,Think,Read,Write,Wait,Done,Error,Sleep,Happy,Shy,Sad,Blink,Breathe,Combined}.motion3.json
+vendor/{live2dcubismcore.min.js,pixi.min.js,cubism4.min.js}
+notices/{earcut,eventemitter3,object-assign,pixi-live2d-display,pixi.js,promise-polyfill,punycode,querystring,url}.txt
+~~~
 
-安全兜底有三层,任何一层都不会卡住 Claude Code:
+使用匹配的 Core for Web、PixiJS 6 和 pixi-live2d-display Cubism 4 浏览器构建。integrity.json 是相对路径到小写 SHA-256 的 JSON 对象，使用 / 分隔，必须覆盖上述 assets 和 vendor 文件。先从可信来源核对摘要。此清单不能替代来源验证。构建器检查引用、哈希、文件格式、动作和 remi-sitting-1 驱动，只带入指定文件，详见 [输入校验](scripts/assets.cjs)。其他角色和通用模型无法直接使用此驱动。运行时只加载随包校验过的内置资源，不扫描或导入外部模型。
 
-1. 桌宠没在跑 → 连接直接失败,Claude Code 回落到它自己的终端提示;
-2. 8 分钟没人点 → 自动放行回终端(早于 Claude Code 自己的 hook 超时);
-3. 你在终端先答了 → Claude Code 断开挂起的连接,卡片自动撤销。
+~~~sh
+# macOS
+npm run build:mac -- --input "/path/to/private-input"
+# Windows PowerShell
+npm run build:win -- --input "D:\private-input"
+~~~
 
-同一请求被重发时会合并到同一张卡片,一次点击答复所有副本。`TaskCreate` 这类纯编排工具自动放行,`AskUserQuestion` 交还终端(选项交互在终端里体验更好)。
+Mac 应用要求 macOS 13 或更高版本。解压后把 RemiPet.app 放到「应用程序」里的单独子目录，如 RemiPet Live2D。旧 Spine 应用也可能叫 RemiPet.app，请勿覆盖或移走它，旧 Hook 可能依赖原路径。Mac 包只用本地临时签名，没有 Developer ID 或公证。Windows 包未经签名，建议使用 Windows 11 x64，解压整个目录后运行 RemiPet.exe。请核实来源和摘要，遇到安全警告应暂停，不要关闭系统保护。
 
-## 监听 Codex(CLI / ChatGPT App / VS Code)
+## 开始使用
 
-Codex 宠走的是完全不同的路线:**不装任何 hook、不碰 Codex 的任何配置**,只读 tail `~/.codex/sessions/**/rollout-*.jsonl`。Codex CLI、ChatGPT 桌面 App、VS Code 集成共用同一个 `CODEX_HOME`,所有会话写同一种 rollout 文件——所以一个只读监听器就把三种来源全覆盖了。
+在菜单栏或托盘点 **设置… → 接入与用量**。新安装默认全部关闭。想先看桌宠，可以只打开某行的「显示」，到「弹性手感」试拖，或到「动作演示」播放。打开「接入」需单独确认，重启恢复。隐藏窗口仍会计量。「停止全部」可关闭并记住所有接入。
 
-从 rollout 事件里能拿到:`task_started/task_complete`(完工还自带最后一条回复当摘要)、`user_message`(顺带做情绪反应)、工具调用(`exec`/`apply_patch` 等映射到动笔/翻资料动画)、`token_count`(算上下文百分比)、压缩、打断。子代理会话会被识别并过滤,不打扰主宠状态。
-
-**与 Claude 宠的差异:**
-
-- **纯监视,没有一键批准**。Codex 的审批走它自己的 UI 协议,文件监听是只读的插不进手。如果 rollout 里出现审批请求,气泡会转黄提醒并给「去回复」按钮引导你过去点。
-- 特意**不占用** Codex 的 `notify` 钩子:它只有一个坑位,很多人(比如 ChatGPT App 的 Computer Use)已经用着了。
-- 托盘只报 Codex 今日 tokens 不报钱(自定义中转没法定价),且只统计桌宠运行期间的增量。
-- 「去回复」按会话来源聚焦:ChatGPT App / VS Code 直接聚焦对应应用;CLI 会话按进程反查它所在的终端(Terminal.app / iTerm2 能精确到标签页)。
-
-## 准备素材
-
-本仓库不含素材,首次使用需要自备一套 **Spine 4.2** 导出的骨骼动画:
-
-```bash
-# 1. 把素材放进 assets/spine/(骨架 .json + .atlas + 贴图 .png)
-#    默认文件名 remi.json / leimi.atlas / leimi.png,不一致可用环境变量覆盖:
-#    REMI_SKEL=xx.json REMI_ATLAS=xx.atlas REMI_PNG=xx.png
-npm run gen-assets     # 打包成 data URI → renderer/spine-data.js
-
-# 2. 确认动画名与状态映射对得上
-npx electron scripts/frames-main.js   # 逐动画拆 8 帧成动作条 → /tmp/remi_frames/
-#    看清每个动画在干什么后,改 shared/states.js 里的 STATE_ANIM
-
-# 3. 生成图标(可选,打包用)
-npm run gen-icon
-```
-
-状态映射、气泡台词、工具名中文映射全都集中在 `shared/states.js`,换素材后主要改那一个文件。
-
-## 运行
-
-**前置**:macOS(arm64 实测)、Node.js ≥ 18、装过并用过 [Claude Code](https://claude.com/claude-code)。
-
-```bash
-npm install
-npm run install-hook   # 注册 hook(合并写入,首次自动备份 settings.json)
-npm start              # 启动桌宠
-npm run uninstall-hook # 移除 hook
-```
-
-打包成 macOS .app(自用):
-
-```bash
-npm run build:mac                                   # → dist/mac-arm64/RemiPet.app
-cp -R dist/mac-arm64/RemiPet.app ~/Applications/
-```
-
-- **拖拽**宠物本体移动位置(自动记忆);菜单栏图标里可调尺寸、勾选开机自启、跑完整演示、退出。
-- hook 对**新开的** `claude` 会话生效;已开着的会话需重启。
-- 打包后 hook 脚本必须在 asar 之外(Claude Code 用系统 node 直接执行它),靠 `build.extraResources` 复制到 `Contents/Resources/pet-hook/`;app 启动时会自愈 hook 路径,所以从源码切到 .app、或把 .app 挪了位置都不用手动重装。
-
-## 架构
-
-```
-Claude Code hooks(11 个生命周期事件 + PermissionRequest 阻塞式 HTTP hook)
-  └─ hook/remi-hook.js      stdin JSON → 状态,POST /state(<600ms 必退出)
-       └─ backend/server.js  127.0.0.1:41560-41564,响应头 x-remi-pet 识别自家服务
-            ├─ core.js        按 session 聚合 + 优先级 + TTL 回落(每只宠一个实例)
-            ├─ permission.js  挂起 CC 连接等你点按钮,超时/断连自动放行终端
-            ├─ transcript.js  读 transcript 尾部:回复摘要 / 上下文占用 / API 错误
-            ├─ metering.js    增量扫 ~/.claude/projects 算 token 与费用
-            └─ focus.js       「去回复」按 tty 精确聚焦会话所在终端标签页
-
-Codex(CLI / ChatGPT App / VS Code,零 hook)
-  └─ backend/codex-watch.js  只读 tail ~/.codex/sessions rollout → 翻译成同一套状态喂 core.js
-
-renderer/pet.js    spine-player 切动画 + 气泡 + 按钮(?agent= 区分两只宠的配色和名牌)
-shared/states.js   状态词表、优先级、动画映射、台词的唯一事实源(两边共用)
-```
-
-## 风险与权衡(已知)
-
-| 项 | 说明 | 现状 / 缓解 |
+|来源|所需的本地输入|限制|
 |---|---|---|
-| **本地 `/permission` 伪造** | 任何本机进程都能 POST `/permission`,弹一张假的授权卡片 | 只绑 `127.0.0.1`;点「批准」只是把决定回给持连接的那一方,**不能让 Claude 执行任何东西**;属社工风险 |
-| **本地 `/state` 伪造** | 本机进程可以驱动动画和假气泡 | 纯装饰性,localhost-only |
-| **hook 残留** | 卸了桌宠但没卸 hook,Claude Code 每个事件仍会 spawn 一次 node | 连不上就静默退出(~150ms),影响极小;托盘可一键卸载,备份可回滚 |
-| **定价是估算** | 内置单价按公开价目表写死,未区分长上下文变体等情形 | 用 `~/.remi-pet/pricing.json` 覆盖 |
-| **读 transcript** | 会读 `~/.claude` 下的会话记录 | 只在本机读,只取 token 数 / 模型 / 时间戳 / 最后一段回复摘要,**不外传** |
-| **读 Codex 会话记录** | 勾选「监听 Codex」后会 tail `~/.codex/sessions` 下的 rollout 文件 | **纯只读**,不写不删、不碰 Codex 任何配置;同样只在本机、不外传 |
-| **回复摘要未做密钥脱敏** | 完工气泡显示最后一段 assistant 文本(截断 60 字),若回复里恰好有密钥会显示出来 | 只出现在你自己屏幕上;不想要可把 `backend/core.js` 里 `SNIPPET_BUBBLE_MAX` 改成 0 |
-| **「去回复」平台覆盖** | 只有 macOS 实测可用;Terminal.app / iTerm2 能按 tty 精确到标签页,其他终端只能聚焦到应用 | Windows / niri 的适配接口已留好,未实现 |
-| **计量去重边界** | 流式写入的重复行如果跨两次扫描被切开,理论上有极小概率重复计数 | 同文件内按 `message.id` 去重;概率极低 |
-| **Electron 体积** | 打包后 ~250MB | 未做瘦身 |
+|Codex|本地 sessions 日志，支持 CODEX_HOME|只读增量，审批留在客户端|
+|Claude Code|本地 Hook、Node.js、可用的回环端口 41560|需启用 Hook，普通聊天不适用。仅可见窗口和支持的请求能显示审批卡|
+|agy CLI|本机活动日志，可选 Google Hook|不查询订阅额度|
+|Antigravity 桌面|本机桌面日志，与 agy 共用可选 Hook|重复计量按相同记录去重|
+|DeepSeek Harness|本地会话日志，压缩文件另需 zstd|仅支持可识别的记录格式|
 
-### 安全上做了什么
+托盘「监听会话」列出最近 60 分钟有活动的会话，可能已关闭。按真实会话 ID 选择或切回自动跟随，手选只限制动作和提示，用量仍按来源统计。没有可靠数据时不显示虚构数值。菜单可能出现本地聊天标题，桌面可能显示回复摘要，请注意投屏隐私。
 
-- HTTP 只绑 `127.0.0.1`;body 有上限(`/state` 64KB、`/permission` 256KB);字段逐个校验 + 状态白名单。
-- 配置、用量、`settings.json` 全部**原子写**(tmp + rename);hook 安装**合并不覆盖**,只碰 command 含 `remi-hook.js` 或 url 指向本机 `/permission` 的条目,首次改动前备份。
-- Electron:`contextIsolation` 开、`nodeIntegration` 关,preload 只暴露三个方法(ready / decide / focus)。
-- 回复摘要做了长度截断和控制字符清洗。
-- 权限决定只回给持连接的那一方;超时或断连一律走「不作答」,让 Claude Code 回到终端提示。
+macOS 的 Orca、终端和桌面定位依赖客户端版本、安装位置与系统授权，无法唯一匹配时请回原客户端。Windows 支持构建，客户端路径和日志格式有差异。Windows 未启用 macOS 专有的「去回复」和终端自动化，依赖系统 sqlite3 的标题查询可能降级。请在目标机分别验证客户端与 Hook，验证包通过只证明其覆盖的界面路径。
 
-## 未做 / 后续
+## Hook 管理与卸载
 
-- 支持 **Claude Code**(全功能)与 **Codex**(只读监视),不打算适配别的 agent。
-- Codex 侧的一键批准:做不了,审批不走文件(见上文),这是边界不是 TODO。
-- Windows / Linux(niri)的「去回复」窗口聚焦。
-- 远程审批、自动更新、Electron 瘦身:没有计划。
+在「本机 Hook 管理」查看 Claude Code 和 Google 的注册、脚本与归属。安装状态、接入开关、是否收到事件彼此独立。仅在需要时点「安装…」并确认，按客户端要求重开会话。兼容旧版可直接复用，须通过原安装方卸载。遇到冲突、禁用、脚本缺失或配置格式问题，先核对配置和权限。请勿同时运行两个 Claude 监听器，端口冲突时只会停用这一项。
 
-## 数据文件
+- 命令 Hook 需要独立的 Node.js，macOS 建议安装在 Homebrew 或 /usr/local/bin，Windows 使用标准 Node.js 安装目录。zstd 在 macOS 使用标准安装目录，Windows 使用 PATH。
+- 配置位置为用户主目录下的 .claude/settings.json 和 .gemini/config/hooks.json。仅管理本版写入且未改动的条目。源码用户可运行 `npm run hook-status`，明确需要时运行 `npm run install-hook` 或 `npm run uninstall-hook` 管理 Claude 适配器。
+- 更新前停止接入并退出，备份同版应用和设置。卸载前关闭接入，在设置中移除本版管理的 Hook，再退出并删除应用。个人配置默认保留。原 Spine 版的配置、脚本与卸载入口独立。不要删除客户端会话目录。
 
-| 路径 | 内容 |
-|---|---|
-| `~/.remi-pet/config.json` | 窗口位置、尺寸、监听开关 |
-| `~/.remi-pet/runtime.json` | 运行时端口(退出时清除) |
-| `~/.remi-pet/usage.json` | Claude token 用量聚合(按天,保留 60 天) |
-| `~/.remi-pet/codex-usage.json` | Codex token 用量聚合(按天,只记增量) |
-| `~/.remi-pet/pricing.json` | 可选,覆盖内置模型价格表 |
-| `~/.claude/settings.json.remi-backup` | 首次安装 hook 前的备份 |
+## 许可
 
-## 许可与素材权利 ⚠️
-
-本项目的原创代码采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，源码可见。第 2 条不向 Anthropic 及该条定义的其他排除方授予任何使用权。其他用户遵守许可条款即可商用。独立用户为与 Anthropic 无关的目的使用本项目时，可以自行选择工具，但这不会赋予 Anthropic 任何权利。
-
-该许可仅适用于代码，不涵盖美术素材或 Spine Runtimes。
-
-本项目**不提供预构建安装包**。请自备素材，并遵守以下许可要求。
-
-**素材**:不在本仓库内。使用者自备,并自行确保拥有相应授权。几种常见情形:
-
-- 角色形象属于某商业 IP → 遵守该 IP 方的二次创作规约(通常限非商业使用)。
-- Spine 骨骼工程由他人制作 → 再分发需要该作者授权;很多同人素材明确禁止二次分发。
-- **素材是从游戏客户端 / 官方资源里提取的** → 权利属于游戏公司。二创规约一般允许**你自己创作**的同人,但基本都禁止直接使用与分发**游戏内美术资产**。转载者写的「仅供学习使用」并不构成授权——他们通常不是权利人。
-
-自己本地跑一个桌宠自娱,和把素材打包分发出去,是完全不同的两件事。本仓库的演示 GIF 属于运行效果展示(性质接近游戏截图),不含可复用的素材文件。
-
-**Spine Runtimes**:本项目用 `@esotericsoftware/spine-player` 渲染骨骼动画,它适用独立许可。Spine Runtimes License Agreement 要求**每一位使用者自行持有有效的 Spine Editor 许可证**,且任何形式的再分发都必须附带该许可与版权声明。这是本项目不提供安装包的直接原因。详见 [第三方许可声明](THIRD-PARTY-NOTICES.md)。
-
-灵感来自 [LLMPET](https://github.com/myunwang/LLMPET)——研究了它接入 Claude Code hook 的机制,本仓库代码为独立实现。
+原创代码适用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)，请阅读第 2 条对排除方和传递的限制。代码许可不涵盖美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。本仓库不提供私有输入、安装包或签名凭据。

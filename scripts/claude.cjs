@@ -1,0 +1,10 @@
+'use strict';
+const {ClaudeSetup}=require('../backend/claude-setup');
+const path=require('node:path'),os=require('node:os');
+const base=process.platform==='win32'?process.env.APPDATA:path.join(os.homedir(),'Library','Application Support');
+const adapter=new ClaudeSetup(path.join(base,'RemiPet Jelly'));
+const mode=process.argv[2];
+if(!['status','install','uninstall'].includes(mode))throw Error('status | install | uninstall');
+if(mode!=='status')adapter.change(mode==='install');
+const result=adapter.status();
+console.log(result.label,result.tip);

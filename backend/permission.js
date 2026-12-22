@@ -33,7 +33,7 @@ function destroy(res) { try { res.destroy(); } catch {} }
 
 function requestSig(sessionId, toolName, toolInput) {
   let inp = '';
-  try { inp = JSON.stringify(toolInput); } catch {}
+  try { inp = JSON.stringify(toolInput) || ""; } catch {}
   return `${sessionId}|${toolName}|${inp.slice(0, 2000)}`;
 }
 
@@ -144,14 +144,17 @@ function createPermissions({ onChange } = {}) {
     for (const e of pending.values()) {
       if (!oldest || e.createdAt < oldest.createdAt) oldest = e;
     }
-    return oldest ? { id: oldest.id, toolName: oldest.toolName, cwd: oldest.cwd, count: pending.size } : null;
+    return oldest ? { sessionId:oldest.sessionId, id: oldest.id, toolName: oldest.toolName, cwd: oldest.cwd, count: pending.size } : null;
   }
 
   function cleanup() {
     for (const entry of [...pending.values()]) resolve(entry, 'pass');
   }
 
-  return { add, decide, sweepSession, first, cleanup, size: () => pending.size };
+  function retain(id){
+    for(const entry of [...pending.values()])if(entry.sessionId!==id)resolve(entry,'pass');
+  }
+  return { add, decide, retain, sweepSession, first, cleanup, size: () => pending.size };
 }
 
 module.exports = { createPermissions };

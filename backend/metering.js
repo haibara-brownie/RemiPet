@@ -2,14 +2,14 @@
 
 // Token 用量与费用统计(思路同 ccusage):增量扫描 ~/.claude/projects/**/*.jsonl,
 // 只读 token 数/模型/时间戳,按 message.id 去重(流式写入会把同一条消息写多行),
-// 按天聚合并计价,持久化到 ~/.remi-pet/usage.json。
+// 按天聚合并计价,持久化到工作版私有目录。
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const PROJECTS_DIR = path.join(os.homedir(), '.claude', 'projects');
-const STATE_PATH = path.join(os.homedir(), '.remi-pet', 'usage.json');
+
 const BACKFILL_MS = 3 * 24 * 60 * 60 * 1000; // 首次运行回填最近 3 天
 const SEEN_TTL_MS = 48 * 60 * 60 * 1000;
 const KEEP_DAYS = 60;
@@ -44,14 +44,15 @@ function localDay(ts) {
 }
 
 class Metering {
-  constructor() {
+  constructor(dir) {
+    this.file = path.join(dir, "usage.json");
     this.state = this.load();
     this.timer = null;
   }
 
   load() {
     try {
-      const s = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+      const s = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       if (s && typeof s === 'object') {
         s.cursors = s.cursors || {};
         s.seen = s.seen || {};
@@ -64,10 +65,10 @@ class Metering {
 
   save() {
     try {
-      fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true });
-      const tmp = STATE_PATH + '.tmp';
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const tmp = this.file + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(this.state));
-      fs.renameSync(tmp, STATE_PATH);
+      fs.renameSync(tmp, this.file);
     } catch {}
   }
 
@@ -101,6 +102,10 @@ class Metering {
     for (const file of files) {
       let st;
       try { st = fs.statSync(file); } catch { continue; }
+      if(this.recent && this.historyStamps?.get(file)!==st.mtimeMs){
+        (this.historyStamps??=new Map()).set(file,st.mtimeMs);
+        this.recent.history(file,st);
+      }
       const cur = this.state.cursors[file];
       if (cur && cur.size === st.size) continue;
       // 新文件:太老的不回填
@@ -111,8 +116,8 @@ class Metering {
       }
       const from = cur && cur.size < st.size ? cur.size : 0; // 变小说明被重写,从头来
       try {
-        this.ingest(file, from, st.size);
-        this.state.cursors[file] = { size: st.size };
+        const end = this.ingest(file, from, st.size);
+        this.state.cursors[file] = { size: end };
         dirty = true;
       } catch {}
     }
@@ -126,21 +131,20 @@ class Metering {
     }
     const days = Object.keys(this.state.daily).sort();
     while (days.length > KEEP_DAYS) { delete this.state.daily[days.shift()]; dirty = true; }
-    if (dirty) this.save();
+    if (dirty) {this.save();this.onUsage?.()}
   }
 
   ingest(file, from, to) {
     const fd = fs.openSync(file, 'r');
     try {
       const len = to - from;
-      if (len <= 0) return;
+      if (len <= 0) return to;
       const buf = Buffer.alloc(len);
-      fs.readSync(fd, buf, 0, len, from);
-      let text = buf.toString('utf8');
-      if (from > 0) {
-        const nl = text.indexOf('\n');
-        text = nl >= 0 ? text.slice(nl + 1) : '';
-      }
+      const n=fs.readSync(fd, buf, 0, len, from);
+      let end=buf.subarray(0,n).lastIndexOf(10)+1;
+      // A complete final JSON object may have no terminating newline.
+      if(end<n) try {JSON.parse(buf.toString('utf8',end,n));end=n;} catch {}
+      const text=buf.toString('utf8',0,end);
       for (const line of text.split('\n')) {
         if (!line.trim()) continue;
         let e;

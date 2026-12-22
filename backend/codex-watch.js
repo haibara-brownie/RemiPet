@@ -12,7 +12,7 @@ const os = require('os');
 const path = require('path');
 const S = require('../shared/states');
 
-const USAGE_PATH = path.join(os.homedir(), '.remi-pet', 'codex-usage.json');
+
 
 const TAIL_MS = 1000;                     // 活跃文件增量读取间隔
 const RESCAN_MS = 15 * 1000;              // 重扫日目录找新文件(顺带处理跨天)
@@ -42,7 +42,8 @@ function sidFromFilename(file) {
 }
 
 class CodexWatcher {
-  constructor(core) {
+  constructor(core, dir=null) {
+    this.file=dir && path.join(dir,'codex-usage.json');
     this.core = core;
     this.dir = defaultSessionsDir();
     this.files = new Map();     // path → {sid, cwd, originator, source, ignore, cursor, leftover, lastChangeMs, ctxPercent}
@@ -50,7 +51,7 @@ class CodexWatcher {
     this.waitTimers = new Map();// sid → Timeout
     this.tailTimer = null;
     this.scanTimer = null;
-    this.usage = this.loadUsage();
+    this.usage = dir ? this.loadUsage() : {daily:{},lastTotals:{}};
   }
 
   start() {
@@ -69,6 +70,7 @@ class CodexWatcher {
     this.waitTimers.clear();
     this.files.clear();
     this.bySid.clear();
+    this.rescanN=0;
     this.saveUsage();
   }
 
@@ -117,7 +119,7 @@ class CodexWatcher {
         if (this.files.has(file)) continue;
         let st;
         try { st = fs.statSync(file); } catch { continue; }
-        if (now - st.mtimeMs > ADOPT_WINDOW_MS) continue;
+        if (now - st.mtimeMs > Math.min(FILE_IDLE_MS, ADOPT_WINDOW_MS)) continue;
         // 只有「刚创建的文件」才从头 tail;被续聊唤醒的老文件从末尾开始,
         // 不然几 MB 的历史会被当成实时事件整段回放
         this.adopt(file, st, initial || now - st.birthtimeMs > 60 * 1000);
@@ -137,7 +139,7 @@ class CodexWatcher {
       sid: sidFromFilename(file),
       cwd: null, originator: null, source: null, ignore: false,
       cursor: atEnd ? st.size : 0,   // 启动时收养的文件从末尾开始:不回放历史
-      leftover: '',
+      fromStart: !atEnd, leftover: '',
       lastChangeMs: st.mtimeMs,
       ctxTokens: null,
       ctxPercent: null,
@@ -158,6 +160,7 @@ class CodexWatcher {
         } finally { fs.closeSync(fd); }
       } catch {}
     }
+    if(atEnd&&!rec.ignore&&rec.sid)this.recent?.history(file,st,rec,this.terminalFor(rec));
     this.files.set(file, rec);
     if (rec.sid) this.bySid.set(rec.sid, rec);
   }
@@ -168,6 +171,7 @@ class CodexWatcher {
     if (p.originator != null) rec.originator = String(p.originator);
     rec.source = p.source ?? rec.source;
     // 子代理会话有独立 rollout,source 里带 subagent 描述 → 整个文件不驱动宠物
+    if (p.source==='subagent'||p.parent_thread_id||p.agent_role)rec.ignore=true;
     if (p.source && typeof p.source === 'object' && p.source.subagent) rec.ignore = true;
   }
 
@@ -205,6 +209,8 @@ class CodexWatcher {
     const p = o.payload || {};
     if (o.type === 'session_meta') { this.applyMeta(rec, p); if (rec.sid) this.bySid.set(rec.sid, rec); return; }
     if (rec.ignore || !rec.sid) return;
+    if(this.recent&&['response_item','event_msg','turn_context','compacted'].includes(o.type))
+      this.recent.note(rec.sid,rec.cwd,this.terminalFor(rec),o.timestamp?Date.parse(o.timestamp):Date.now());
     if (o.type === 'turn_context') { if (typeof p.cwd === 'string' && p.cwd) rec.cwd = p.cwd; return; }
     if (o.type === 'compacted') return this.send(rec, { state: 'compacting' });
 
@@ -217,6 +223,10 @@ class CodexWatcher {
     }
     if (o.type !== 'event_msg') return;
 
+    if(pt==='session_end'||pt==='session_closed'){
+      this.recent?.note(rec.sid,rec.cwd,this.terminalFor(rec),Date.now(),true);
+      return this.send(rec,{state:'idle',event:'SessionEnd'});
+    }
     switch (pt) {
       case 'user_message': {
         const text = typeof p.message === 'string' ? p.message : null;
@@ -228,8 +238,10 @@ class CodexWatcher {
         }
         return this.send(rec, body);
       }
+      case 'turn_started':
       case 'task_started':
         return this.send(rec, { state: 'thinking' });
+      case 'turn_complete':
       case 'task_complete': {
         const body = { state: 'done', event: 'Stop' };
         if (typeof p.last_agent_message === 'string' && p.last_agent_message) {
@@ -239,13 +251,17 @@ class CodexWatcher {
       }
       case 'context_compacted':
         return this.send(rec, { state: 'compacting' });
+      case 'exec_command_begin':
+        return this.send(rec,{state:'working',event:'PreToolUse',tool_name:'exec_command'});
+      case 'patch_apply_begin':
+        return this.send(rec,{state:'working',event:'PreToolUse',tool_name:'apply_patch'});
       case 'turn_aborted':
         return this.send(rec, { state: 'idle' }); // 用户打断,相当于 Esc
       case 'token_count':
         return this.onTokenCount(rec, p);
       default:
         // 审批请求(approval_policy 开着才会出现):不出批准/拒绝,只引导「去回复」
-        if (/approval/.test(pt)) {
+        if (/approval/.test(pt) && !/(?:response|resolved|decision|complete|result)/.test(pt)) {
           return this.send(rec, { state: 'waiting', message: 'Codex 在等你批准,去点一下!' });
         }
         if (/error/.test(pt)) {
@@ -265,19 +281,24 @@ class CodexWatcher {
       ...extra,
     };
     if (rec.ctxTokens != null) body.context = { used: rec.ctxTokens, percent: rec.ctxPercent };
+    this.onActivity?.();
     this.core.handleEvent(body);
     this.armWaitChain(rec, extra.state);
   }
 
-  // originator / source → 「去回复」聚焦目标。
-  // 注意顺序:Codex Desktop(ChatGPT.app)自身基于 VS Code 构建,它的会话
-  // 也报 source:'vscode' —— 必须先认 originator,否则会错聚焦到微软 VS Code。
+  // Keep the provider ID. A directory or a 'vscode' tag is not a session identity.
   terminalFor(rec) {
-    const org = String(rec.originator || '');
-    if (/desktop/i.test(org)) return { bundle_id: 'com.openai.chat' };
-    if (/tui|cli/i.test(org) || rec.source === 'cli') return { kind: 'codex-cli', cwd: rec.cwd || null };
-    if (rec.source === 'vscode') return { bundle_id: 'com.microsoft.VSCode' }; // 真的 VS Code 插件
-    return { kind: 'codex-cli', cwd: rec.cwd || null }; // 未知来源:按进程反查终端
+    const org=String(rec.originator||'').trim().toLowerCase();
+    const source=typeof rec.source==='string'?rec.source.toLowerCase():'';
+    const base={provider:'codex',sessionId:rec.sid};
+    if(/^(?:orca|orca_desktop|orca-desktop|orca_cli)$/.test(org))return {...base,kind:'orca'};
+    if(['codex desktop','codex_desktop','codex-desktop','desktop'].includes(org))return {...base,kind:'codex-desktop'};
+    if(org==='codex_exec'||source==='exec')return {...base,kind:'headless'};
+    if(['codex-tui','codex_cli_rs','codex-cli','codex_cli'].includes(org)||source==='cli')
+      return {...base,kind:'codex-cli',cwd:rec.cwd||null};
+    if(source==='vscode' && ['vscode','codex_vscode','codex-vscode'].includes(org))
+      return {...base,kind:'ide',bundle_id:'com.microsoft.VSCode'};
+    return {...base,kind:'unresolved'};
   }
 
   // 完工后 Codex 其实就在等用户 → done 回落前接一句「等你回话」,再等太久就回 idle
@@ -311,21 +332,23 @@ class CodexWatcher {
       rec.ctxPercent = win > 0 ? Math.max(0, Math.min(99, Math.round((used / win) * 100))) : null;
     }
     const total = Number((info.total_token_usage || {}).total_tokens);
-    if (Number.isFinite(total) && total > 0) this.meter(rec.sid, total);
+    if (Number.isFinite(total) && total > 0) this.meter(rec.sid, total, rec.fromStart === true);
   }
 
-  meter(sid, total) {
+  meter(sid, total, fromStart=false) {
     const seen = this.usage.lastTotals[sid];
     const now = Date.now();
-    // 首次见到该会话:只记基线不计数(启动前烧掉的 tokens 归属说不清)
-    if (seen) {
-      const delta = total - seen.v;
+    // Adopted logs start at EOF; only a brand-new rollout can count its first sample.
+    if (seen && total<=seen.v) return;
+    if (seen || fromStart) {
+      const delta = total - (seen?.v||0);
       if (delta > 0) {
         const day = localDay(now);
         this.usage.daily[day] = (this.usage.daily[day] || 0) + delta;
       }
     }
     this.usage.lastTotals[sid] = { v: total, ts: now };
+    this.onActivity?.();
     if (now - (this.lastUsageSave || 0) > 30 * 1000) {
       this.lastUsageSave = now;
       this.pruneUsage();
@@ -337,7 +360,7 @@ class CodexWatcher {
 
   loadUsage() {
     try {
-      const s = JSON.parse(fs.readFileSync(USAGE_PATH, 'utf8'));
+      const s = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       if (s && typeof s === 'object') {
         s.daily = s.daily || {};
         s.lastTotals = s.lastTotals || {};
@@ -357,11 +380,12 @@ class CodexWatcher {
   }
 
   saveUsage() {
+    if (!this.file) return;
     try {
-      fs.mkdirSync(path.dirname(USAGE_PATH), { recursive: true });
-      const tmp = USAGE_PATH + '.tmp';
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const tmp = this.file + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(this.usage));
-      fs.renameSync(tmp, USAGE_PATH);
+      fs.renameSync(tmp, this.file);
     } catch {}
   }
 }
