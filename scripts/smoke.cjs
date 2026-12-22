@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process');
 const mac=process.platform==='darwin';
-const executable=path.resolve(__dirname,'..','dist/check',mac?'mac/mac-arm64/RemiPet Check.app/Contents/MacOS/RemiPet Check':'win/win-unpacked/RemiPet Check.exe');
+const executable=process.argv[2]||path.resolve(__dirname,'..','dist/check',mac?'mac/mac-arm64/RemiPet Check.app/Contents/MacOS/RemiPet Check':'win/win-unpacked/RemiPet Check.exe');
+if(path.basename(executable)!==(mac?'RemiPet Check':'RemiPet Check.exe'))throw Error('Verification package only');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'remi-smoke-'));
 try{
  const log=path.join(dir,'electron.log');

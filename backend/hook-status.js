@@ -42,6 +42,10 @@ function desired(node,base,port){
  groups.PermissionRequest={hooks:[{type:'http',url:'http://127.0.0.1:'+port+'/permission',timeout:600}]};
  return groups;
 }
+// Older registrations may explicitly use the empty (unfiltered) matcher.
+function matchesGroup(row,want){
+ return equal(row,want)||equal(row,{matcher:'',...want});
+}
 function inspectClaude(setup){
  try{
   const cfg=json(setup.cfg)||{},receipt=json(setup.receipt);
@@ -74,7 +78,7 @@ function inspectClaude(setup){
   for(const [key,want]of Object.entries(expected)){
    const row=seen.get(key);
    if(!row)return partial();
-   if(ours?!equal(row,want):!equal(row.hooks,want.hooks))return conflict();
+   if(ours?!matchesGroup(row,want):!equal(row.hooks,want.hooks))return conflict();
   }
   if(seen.size!==Object.keys(expected).length)return conflict();
   for(const file of files){
@@ -110,4 +114,4 @@ function guard(status,add){
  if(status.action!==(add?'add':'remove'))throw Error(status.label+'。'+status.tip);
  return true;
 }
-module.exports={inspectClaude,inspectGoogle,desired,nodes,files,events,guard,executable,safe,quote,windows};
+module.exports={matchesGroup,inspectClaude,inspectGoogle,desired,nodes,files,events,guard,executable,safe,quote,windows};

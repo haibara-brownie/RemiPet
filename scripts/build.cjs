@@ -4,8 +4,10 @@ const {build,Arch,Platform}=require('electron-builder');
 const {PNG}=require('pngjs');
 const {sha,full}=require('./assets.cjs');
 const pkg=require('../package.json'),root=path.resolve(__dirname,'..');
-const [target,flag,input,...extra]=process.argv.slice(2);
-if(!['mac','win','start'].includes(target)||flag!==undefined&&(flag!=='--input'||!input||extra.length))throw Error('mac | win | start [--input external-directory]');
+const args=process.argv.slice(2),portable=args[1]==='--zip';
+if(portable)args.splice(1,1);
+const [target,flag,input,...extra]=args;
+if(!['mac','win','start'].includes(target)||flag!==undefined&&(flag!=='--input'||!input||extra.length))throw Error('mac | win | start [--zip] [--input external-directory]');
 if(input&&process.env.GITHUB_ACTIONS)throw Error('Private inputs are local only');
 const mac=target==='mac',kind=input?'full':'check';
 const stage=path.join(root,'.build',kind+'-'+target),out=path.join(root,'dist',kind,target);
@@ -59,7 +61,15 @@ async function main(){
  const config={
   compression:input?'normal':'store',appId:'com.browniehaibara.remipet.'+(input?'jelly':'check'),productName,icon:file,
   directories:{output:out},files:['**/*','!icon.png'],npmRebuild:false,electronVersion:pkg.devDependencies.electron,
-  artifactName:(input?'RemiPet':'RemiPet-Check')+(mac?'-arm64.zip':'-win-x64.zip'),
+  artifactName:(input?'RemiPet':'RemiPet-Check')+'-'+pkg.version+
+   (portable?(mac?'-arm64.zip':'-win-x64.zip'):(mac?'-arm64.dmg':'-x64-Setup.exe')),
+  dmg:{sign:false,writeUpdateInfo:false,contents:[
+    {x:138,y:180,type:'file'},{x:402,y:180,type:'link',path:'/Applications'}
+  ]},
+  nsis:{oneClick:false,perMachine:false,allowElevation:false,allowToChangeInstallationDirectory:true,
+   createDesktopShortcut:true,createStartMenuShortcut:true,runAfterFinish:false,
+   deleteAppDataOnUninstall:false,differentialPackage:false,shortcutName:productName,uninstallDisplayName:productName},
+
   // electron-builder removes the distribution's notices from macOS output.
   afterExtract:async({appOutDir})=>{
    if(mac){
@@ -73,8 +83,8 @@ async function main(){
   electronFuses:{runAsNode:false,enableNodeOptionsEnvironmentVariable:false,enableNodeCliInspectArguments:false,onlyLoadAppFromAsar:true,enableEmbeddedAsarIntegrityValidation:true}
  };
  const platform=mac?Platform.MAC:Platform.WINDOWS;
- await build({projectDir:stage,config,targets:platform.createTarget(['zip'],mac?Arch.arm64:Arch.x64),publish:'never'});
- const zip=path.join(out,config.artifactName);
- fs.writeFileSync(zip+'.sha256',sha(fs.readFileSync(zip))+'  '+path.basename(zip)+'\n');
+ await build({projectDir:stage,config,targets:platform.createTarget([portable?'zip':mac?'dmg':'nsis'],mac?Arch.arm64:Arch.x64),publish:'never'});
+ const artifact=path.join(out,config.artifactName);
+ fs.writeFileSync(artifact+'.sha256',sha(fs.readFileSync(artifact))+'  '+path.basename(artifact)+'\n');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

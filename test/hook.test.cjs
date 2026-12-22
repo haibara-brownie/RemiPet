@@ -50,3 +50,16 @@ test('complete legacy adapter is reusable, not removable by another profile',t=>
  c.hooks.PermissionRequest[0].hooks[0].url='http://127.0.0.1:41561/permission';
  put(claude.cfg,c);assert.equal(claude.status().code,'conflict');
 });
+test('migrated empty matchers are owned, non-empty matchers are protected',t=>{
+ const {claude}=fixture(t);
+ claude.change(true);
+ const settings=JSON.parse(fs.readFileSync(claude.cfg));
+ for(const rows of Object.values(settings.hooks))rows[0].matcher='';
+ put(claude.cfg,settings);
+ assert.equal(claude.status().code,'owned');
+ settings.hooks.Stop[0].matcher='specific';
+ put(claude.cfg,settings);assert.throws(()=>claude.change(false));
+ settings.hooks.Stop[0].matcher='';
+ put(claude.cfg,settings);claude.change(false);
+ assert.equal(claude.status().code,'none');
+});

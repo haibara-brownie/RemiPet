@@ -26,3 +26,5 @@ notices/
 integrity.json
 renderer/spine-data.js
 .DS_Store
+*.dmg
+*.blockmap

@@ -16,12 +16,14 @@ npm run build:mac
 
 Windows 将最后一行换成 `npm run build:win`。在打包的同一台目标平台执行 `node scripts/smoke.cjs`，会启动已打包的验证窗口，核实页面和预加载脚本就绪后自动退出。直接运行 `npm start` 也可查看验证界面。
 
-|目标|公开验证 ZIP|本地完整 ZIP|
+|目标|公开验证安装包|本地完整安装包|
 |---|---|---|
-|macOS arm64|dist/check/mac/RemiPet-Check-arm64.zip|dist/full/mac/RemiPet-arm64.zip|
-|Windows x64|dist/check/win/RemiPet-Check-win-x64.zip|dist/full/win/RemiPet-win-x64.zip|
+|macOS arm64|dist/check/mac/RemiPet-Check-0.3.0-arm64.dmg|dist/full/mac/RemiPet-0.3.0-arm64.dmg|
+|Windows x64|dist/check/win/RemiPet-Check-0.3.0-x64-Setup.exe|dist/full/win/RemiPet-0.3.0-x64-Setup.exe|
 
-验证包用无角色的标签检查 Electron 外壳、托盘、渲染页与 IPC，使用临时配置，不连接真实客户端，无法验收角色动画。Actions 中的 **Verify packages** 只允许手动运行，仅构建和启动验证包，不上传产物。所有 ZIP 旁会生成同名 .sha256。构建命令不发布。
+验证包用无角色的标签检查 Electron 外壳、托盘、渲染页与 IPC，使用临时配置，不连接真实客户端，无法验收角色动画。Actions 中的 **Verify packages** 只允许手动运行，仅构建和启动验证包，不上传产物。每个产物附同名 .sha256。构建命令不发布。macOS 上可以用 `bash scripts/verify-installer.sh` 检查验证镜像、挂载复制、验签和启动。Windows CI 限定 GitHub 托管的临时机器，使用无模型包静默安装、检查注册项与快捷方式、启动、重装并卸载。
+
+可选便携 ZIP 使用 `npm run zip:mac` 或 `npm run zip:win`，支持与安装包相同的外部输入参数。便携程序仍使用本机配置目录。
 
 ## 本地完整构建
 
@@ -46,7 +48,19 @@ npm run build:mac -- --input "/path/to/private-input"
 npm run build:win -- --input "D:\private-input"
 ~~~
 
-Mac 应用要求 macOS 13 或更高版本。解压后把 RemiPet.app 放到「应用程序」里的单独子目录，如 RemiPet Live2D。旧 Spine 应用也可能叫 RemiPet.app，请勿覆盖或移走它，旧 Hook 可能依赖原路径。Mac 包只用本地临时签名，没有 Developer ID 或公证。Windows 包未经签名，建议使用 Windows 11 x64，解压整个目录后运行 RemiPet.exe。请核实来源和摘要，遇到安全警告应暂停，不要关闭系统保护。
+## 安装、升级与移除
+
+请先从可信来源独立核对 SHA-256。两个安装包均未获得平台开发者身份签名。不要关闭系统保护、删除隔离属性或忽略损坏、恶意软件、设备管理等警告。
+
+### macOS 13 及以上 · Apple Silicon
+
+在 DMG 所在目录运行 `shasum -a 256 -c RemiPet-0.3.0-arm64.dmg.sha256` 和 `hdiutil verify RemiPet-0.3.0-arm64.dmg`。双击 DMG，把 RemiPet.app 拖到 Applications，再推出镜像，从应用程序打开。无系统目录写权限时可拖到个人的 ~/Applications。应用只用本地临时签名，无公证。仅在已确认来源、完整性且只是系统无法验证开发者时，参考 [Apple 的单应用说明](https://support.apple.com/zh-cn/102445)。
+
+同一版本系列升级前退出旧进程，备份配置并替换同一位置的应用。若从 Spine 迁移，先保留旧应用，核对 Claude 的命令路径。仍指向旧应用时，在没有待审批的情况下从原安装方移除旧注册，退出旧版，再安装新应用并按需从设置重装独立 Hook。也可让两版处于不同目录并保留旧应用供兼容 Hook 使用，避免同时监听。不要先覆盖脚本仍被引用的同名应用。首次使用时可以在预览模式复制 Spine 布局。删除前按下方说明处理 Hook 并退出，再将应用移入废纸篓。
+
+### Windows x64
+
+建议 Windows 11。执行 `Get-FileHash -Algorithm SHA256 .\RemiPet-0.3.0-x64-Setup.exe`，比对可信摘要。运行安装向导，为当前用户选择独立目录，安装后从开始菜单或桌面打开 RemiPet。不要指向已有其他文件的目录。更新前退出应用，再用同一产品的新版安装程序覆盖安装。卸载前关闭接入并卸载本版 Hook，再到“设置 → 应用 → 已安装的应用”选择 RemiPet 卸载。个人设置保留。旧便携包没有安装记录，退出后移走旧程序目录，勿同时运行。
 
 ## 开始使用
 

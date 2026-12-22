@@ -1,6 +1,6 @@
 {
   "name": "remi-pet",
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0",
   "description": "RemiPet 桌面伙伴",
   "main": "main.js",
   "private": true,
@@ -11,7 +11,9 @@
     "build:win": "node scripts/build.cjs win",
     "install-hook": "node scripts/claude.cjs install",
     "uninstall-hook": "node scripts/claude.cjs uninstall",
-    "hook-status": "node scripts/claude.cjs status"
+    "hook-status": "node scripts/claude.cjs status",
+    "zip:mac": "node scripts/build.cjs mac --zip",
+    "zip:win": "node scripts/build.cjs win --zip"
   },
   "devDependencies": {
     "@electron/asar": "4.3.4",

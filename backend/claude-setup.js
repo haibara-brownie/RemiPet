@@ -2,7 +2,7 @@
 // Install a user-owned adapter, independent of any .app path. Never copy the
 // user's settings to a backup: only the template of the added entries is kept.
 const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');
-const {inspectClaude,nodes,files,guard,desired:commands,executable,windows}=require('./hook-status');
+const {matchesGroup,inspectClaude,nodes,files,guard,desired:commands,executable,windows}=require('./hook-status');
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
 function plain(p){
  const s=fs.lstatSync(p);
@@ -44,7 +44,7 @@ class ClaudeSetup{
   for(const [event,want]of Object.entries(desired)){
    const rows=hooks[event]??[];
    if(!Array.isArray(rows))throw Error('现有事件组格式不支持。');
-   const mine=rows.filter(g=>require('util').isDeepStrictEqual(g,want));
+   const mine=rows.filter(g=>matchesGroup(g,want));
    if(mine.length>1||(!prior&&mine.length))throw Error('存在未归属的旧版 Hook，未改写。');
    if(add&&rows.some(g=>g!==mine[0]&&g?.hooks?.some(h=>h.command?.includes('remi-hook.js')||/^http:\/\/127\.0\.0\.1:4156[0-4]\/permission$/.test(h.url))))
     throw Error('发现旧版 RemiPet Hook，可直接复用或先通过旧版卸载。');
