@@ -4,11 +4,19 @@ const mac=process.platform==='darwin';
 const executable=path.resolve(__dirname,'..','dist/check',mac?'mac/mac-arm64/RemiPet Check.app/Contents/MacOS/RemiPet Check':'win/win-unpacked/RemiPet Check.exe');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'remi-smoke-'));
 try{
- const result=spawnSync(executable,['--smoke','--disable-background-networking','--user-data-dir='+dir],{
-   env:{...process.env,HOME:dir,USERPROFILE:dir,CFFIXED_USER_HOME:dir,TEMP:dir,TMP:dir,TMPDIR:dir+path.sep},
-   timeout:45000,stdio:'inherit'
- });
- const ready=fs.readdirSync(dir).some(f=>f.startsWith('remipet-check-')&&fs.existsSync(path.join(dir,f,'ok')));
- if(result.status!==0||!ready)throw result.error||Error('Fixture startup failed');
+ const log=path.join(dir,'electron.log');
+ const options=['--smoke','--no-error-dialogs','--disable-background-networking','--user-data-dir='+dir,'--enable-logging=file','--log-file='+log];
+ // Windows known folders must keep their normal OS paths. Only app and test data are redirected.
+ const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir+path.sep};
+ if(mac)Object.assign(env,{HOME:dir,CFFIXED_USER_HOME:dir});
+ const result=spawnSync(executable,options,{env,timeout:45000,stdio:'inherit'});
+ const dirs=fs.readdirSync(dir).filter(f=>f.startsWith('remipet-check-'));
+ const ready=dirs.some(f=>fs.existsSync(path.join(dir,f,'ok')));
+ if(result.status!==0||!ready){
+  for(const file of [...dirs.map(d=>path.join(dir,d,'progress')),log]){
+   if(fs.existsSync(file))console.error(fs.readFileSync(file,'utf8').slice(-2200));
+  }
+  throw result.error||Error('Fixture startup failed: '+result.status);
+ }
  console.log('Packaged verification window and preload ready on '+process.platform+' '+process.arch);
 }finally{fs.rmSync(dir,{force:true,recursive:true,maxRetries:5})}

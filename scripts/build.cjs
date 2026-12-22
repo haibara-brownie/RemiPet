@@ -57,7 +57,7 @@ async function main(){
  fs.writeFileSync(file,icon(1024));
  process.env.CSC_IDENTITY_AUTO_DISCOVERY='false';
  const config={
-  appId:'com.browniehaibara.remipet.'+(input?'jelly':'check'),productName,icon:file,
+  compression:input?'normal':'store',appId:'com.browniehaibara.remipet.'+(input?'jelly':'check'),productName,icon:file,
   directories:{output:out},files:['**/*','!icon.png'],npmRebuild:false,electronVersion:pkg.devDependencies.electron,
   artifactName:(input?'RemiPet':'RemiPet-Check')+(mac?'-arm64.zip':'-win-x64.zip'),
   // electron-builder removes the distribution's notices from macOS output.
