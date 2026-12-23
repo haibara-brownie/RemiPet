@@ -28,3 +28,9 @@ renderer/spine-data.js
 .DS_Store
 *.dmg
 *.blockmap
+
+# Only the original tray assets belong in source control.
+!renderer/PawTemplate.png
+!renderer/PawTemplate@2x.png
+!renderer/PawWin.png
+!renderer/PawWin16.png

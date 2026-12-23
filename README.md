@@ -1,8 +1,26 @@
 # RemiPet
 
-一个常驻菜单栏或系统托盘的桌面伙伴。它从本机客户端接收状态，读、写、等待和完成时会切换不同动作。可以按住、连续点按或快速拖动，在设置里调整弹性手感。
+RemiPet 是常驻菜单栏或系统托盘的桌面伙伴。内置蕾米会随本机编程助手的活动切换阅读、赶稿、思考、等待、完成等 11 种动作。
 
-当前版本使用固定蕾米模型。公开仓库提供程序源码和独立验证包构建方法。模型、贴图、动作用数据、Cubism SDK 和 Core 由有权使用这些文件的构建者在本地提供。没有这些输入也能测试和打包。历史 Spine 版见 [原始代码](https://github.com/haibara-brownie/RemiPet/tree/4b8b667)，旧演示图只代表历史版本。
+## 下载与快速上手
+
+[RemiPet 0.3.0 发行页](https://github.com/haibara-brownie/RemiPet/releases/tag/v0.3.0) 提供含运行模型的安装包。请选择对应系统，并下载同名校验文件。
+
+|系统|安装包|校验文件|
+|---|---|---|
+|macOS 13+，Apple Silicon|[DMG](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-arm64.dmg)|[SHA-256](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-arm64.dmg.sha256)|
+|Windows x64|[Setup.exe](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-x64-Setup.exe)|[SHA-256](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-x64-Setup.exe.sha256)|
+
+Mac 使用本地 ad hoc 签名，未经 Apple 公证。Windows 使用测试自签名，系统默认不信任此证书。含模型的 Windows 安装包已解包验签，尚未在 Windows 实机运行。请先阅读下方的安装与安全说明。
+
+1. 安装并打开应用。点击 Mac 菜单栏爪印，或右键点击 Windows 通知区域爪印，进入「设置… → 接入与用量」。
+2. 首次使用时，先打开任意一行的「显示」即可看到桌宠。可以只体验动作与交互，也可以按需开启对应客户端的「接入」。
+3. 轻点轻弹，按约 0.3 秒达到常用力度，约 1 秒蓄满，松手后回弹。支持连点和快速拖动。「弹性手感」页可在整个预览框试用。
+4. 右键点击角色，或在 Mac 上使用辅助点按或 Control 点击，打开所属桌宠的快捷菜单，可以选择已接入的监听会话、隐藏桌宠或打开设置。
+
+[爪印矢量源](design/Paw.svg) 和 [Windows 双色版本](design/PawWin.svg) 可编辑。对应的托盘 PNG 随源码提供。
+
+当前版本使用固定蕾米模型。公开仓库提供程序源码和独立验证包构建方法。模型、贴图、动作数据、Cubism SDK 和 Core 由有权使用这些文件的构建者在本地提供。没有这些输入也能测试和打包。历史 Spine 版见 [原始代码](https://github.com/haibara-brownie/RemiPet/tree/4b8b667)，旧演示图只代表历史版本。
 
 ## 从公开源码验证
 
@@ -50,7 +68,7 @@ npm run build:win -- --input "D:\private-input"
 
 ## 安装、升级与移除
 
-请先从可信来源独立核对 SHA-256。两个安装包均未获得平台开发者身份签名。不要关闭系统保护、删除隔离属性或忽略损坏、恶意软件、设备管理等警告。
+请先从可信来源独立核对 SHA-256。校验文件只能帮助确认文件一致性，不能证明发布者身份。不要关闭系统保护、删除隔离属性或忽略损坏、恶意软件、设备管理等警告。
 
 ### macOS 13 及以上 · Apple Silicon
 
@@ -60,7 +78,7 @@ npm run build:win -- --input "D:\private-input"
 
 ### Windows x64
 
-建议 Windows 11。执行 `Get-FileHash -Algorithm SHA256 .\RemiPet-0.3.0-x64-Setup.exe`，比对可信摘要。运行安装向导，为当前用户选择独立目录，安装后从开始菜单或桌面打开 RemiPet。不要指向已有其他文件的目录。更新前退出应用，再用同一产品的新版安装程序覆盖安装。卸载前关闭接入并卸载本版 Hook，再到“设置 → 应用 → 已安装的应用”选择 RemiPet 卸载。个人设置保留。旧便携包没有安装记录，退出后移走旧程序目录，勿同时运行。
+建议 Windows 11。执行 `Get-FileHash -Algorithm SHA256 .\RemiPet-0.3.0-x64-Setup.exe`，比对可信摘要。发行包的主程序、卸载程序和安装器使用同一份 Authenticode 测试自签名，无可信时间戳。系统仍可能提示未知发布者或显示 [SmartScreen 警告](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)。本地源码构建默认不使用发行者签名。运行安装向导，为当前用户选择独立目录，安装后从开始菜单或桌面打开 RemiPet。不要指向已有其他文件的目录。更新前退出应用，再用同一产品的新版安装程序覆盖安装。卸载前关闭接入并卸载本版 Hook，再到“设置 → 应用 → 已安装的应用”选择 RemiPet 卸载。个人设置保留。旧便携包没有安装记录，退出后移走旧程序目录，勿同时运行。
 
 ## 开始使用
 
@@ -88,4 +106,4 @@ macOS 的 Orca、终端和桌面定位依赖客户端版本、安装位置与系
 
 ## 许可
 
-原创代码适用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)，请阅读第 2 条对排除方和传递的限制。代码许可不涵盖美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。本仓库不提供私有输入、安装包或签名凭据。
+原创代码适用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)，请阅读第 2 条对排除方和传递的限制。代码许可不涵盖美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。LICENSE 附录中不提供安装包的说明针对历史 Spine 版本。0.3.0 的 Release 只提供内置 Live2D 角色的成品与校验文件，不含 Spine Runtime。Git 源码不包含私有模型、SDK 运行库、安装包或签名凭据。

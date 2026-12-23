@@ -273,10 +273,33 @@ function grip(x,y){
   if(!sample)return [(x-r.left-model.x)/unit,(model.y-y+r.top)/unit];
   return [(x-r.left-r.width/2)/unit,(r.height/2-y+r.top)/unit];
 }
-function push(x,y){
-  jelly.press(nowSec(),...grip(x,y));
+function push(x,y,t){
+  jelly.press(t,...grip(x,y));
   scheduleDraw();
 }
+// Only the transparent canvas overlay owns the secondary gesture. The
+// main process resolves the requesting pet and uses the native cursor.
+const auxiliary=e=>e.button===2 || (e.ctrlKey && e.button===0 && navigator.platform.startsWith('Mac'));
+let menuDown=false;
+function openPetMenu(e){
+  if(sample||gesture||!windowVisible||document.hidden||e.target!==pat||!jelly)return;
+  if(hit(e.clientX,e.clientY))window.remiAPI?.petMenu();
+  else pass(true);
+}
+document.addEventListener('pointerdown',e=>{
+  menuDown=auxiliary(e);
+  if(!menuDown)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  openPetMenu(e);
+},true);
+document.addEventListener('contextmenu',e=>{
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!menuDown)openPetMenu(e);
+  menuDown=false;
+},true);
+document.addEventListener('click',e=>{
+  if(auxiliary(e)){e.preventDefault();e.stopImmediatePropagation()}
+},true);
 pat.addEventListener('pointerdown',e=>{
   if(sample && e.isTrusted && gesture?.id===samplePointer && e.button===0){
     cancelAnimationFrame(sampleFrame);release({pointerId:samplePointer});
@@ -291,17 +314,18 @@ pat.addEventListener('pointerdown',e=>{
   gesture={at:sampleTime(e),grip:grip(gx,gy),id:e.pointerId,x:e.screenX,y:e.screenY,threshold:Math.max(5,playerEl.clientWidth*.03),drag:false};
   try{pat.setPointerCapture(e.pointerId)}catch{}
   pass(false);
-  if(currentAction!=='sleep')push(gx,gy);
+  if(currentAction!=='sleep')push(gx,gy,gesture.at);
   e.preventDefault();
 });
 function release(e){
   if(!gesture||e.pointerId!==gesture.id)return;
+  if(e.button===2)return;
   const g=gesture;gesture=null;
   if(pat.hasPointerCapture(g.id))pat.releasePointerCapture(g.id);
   if(sample)localDrag(0,0,true);
   if(g.drag){jelly?.trail.release(nowSec());scheduleDraw();return}
   if(currentAction==='sleep'||!jelly)return;
-  jelly.release(nowSec());sitting.touch=sitting.time;
+  jelly.release(sampleTime(e));sitting.touch=sitting.time;
   scheduleDraw();
 }
 window.addEventListener('pointermove',e=>{
@@ -311,7 +335,7 @@ window.addEventListener('pointermove',e=>{
     return;
   }
   if(gesture.id!==e.pointerId)return;
-  if(!(e.buttons&1)){release(e);return}
+  if(!(e.buttons&1)){cancelPress();return}
   const dx=Math.round(e.screenX-gesture.x),dy=Math.round(e.screenY-gesture.y);
   if(!dx&&!dy)return;
   if(!gesture.drag && Math.hypot(dx,dy)<gesture.threshold)return;
@@ -335,7 +359,7 @@ window.addEventListener('blur',cancelPress);
 pat.addEventListener('click',e=>{
   // Accessibility/keyboard activation only; pointer up already handled real taps.
   if(!jelly||e.detail||e.pointerType||gesture||currentAction==='sleep')return;
-  jelly.press(nowSec(),0,2);jelly.release(nowSec());sitting.touch=sitting.time;
+  jelly.press(nowSec(),0,2);jelly.release(sampleTime(e));sitting.touch=sitting.time;
   scheduleDraw();
 });
 window.remiAPI?.onPointer?.(({x,y}) => {

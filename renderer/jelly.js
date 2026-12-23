@@ -7,7 +7,7 @@ const rate=()=>feel.speed/100;
 const damp=()=>feel.ring<30 ? 1-.34*feel.ring/30 : .198*(100/feel.ring);
 class Spring {
   constructor(){this.x=this.v=0;}
-  step(dt,goal,w,z,symmetric=false){
+  step(dt,goal,w,z,symmetric=false,press=false){
     if(dt<=0)return;
     if(z===1){
       const x=this.x-goal;
@@ -20,8 +20,9 @@ class Spring {
     const c=Math.cos(b*dt),s=Math.sin(b*dt)/b,x=this.x-goal,v=this.v;
     this.x=goal+e*((c+a*s)*x+s*v);
     this.v=e*((c-a*s)*v-w*w*s*x);
-    if(this.x>1.12){this.x=1.12;this.v=Math.min(0,this.v)}
-    const lo=symmetric?-1.12:-(.76+Math.max(0,feel.ring-135)*.001);
+    const high=press?1.62:1.12;
+    if(this.x>high){this.x=high;this.v=Math.min(0,this.v)}
+    const lo=press?-1.30:symmetric?-1.12:-(.76+Math.max(0,feel.ring-135)*.001);
     if(this.x<lo){this.x=lo;this.v=Math.max(0,this.v)}
   }
 }
@@ -134,39 +135,60 @@ class Jelly {
     this.time=0;this.start=this.lift=-Infinity;this.down=this.active=false;
     this.x=this.y=0;
   }
+  // A light contact starts immediately. The second, slower ramp stores
+  // additional displacement without changing the user's release frequency.
+  load(age){
+    const u=Math.min(1,Math.max(0,(age-.30)/.72));
+    return .36+.59*(1-Math.exp(-Math.max(0,age)/.125))+.57*u*u*(3-2*u);
+  }
   press(t,x,y){
+    if(!feel.tap){this.reset();return}
     this.tick(t);
-    this.minimum=t-this.start<.24 ? .045 : .098;
+    this.minimum=t-this.start<.19?.061:.094;
     this.start=t;this.time=t;this.down=this.active=true;this.lift=Infinity;
-    this.x=x;this.y=y;
-    // Keep momentum between taps, including taps that arrive during recoil.
-    this.mass.v=Math.min(17,Math.max(-6,this.mass.v*.75)+6.4);
-    this.follow.v=Math.min(11,this.follow.v*.8+2);
+    this.x=x;this.y=y;this.previewPeak=false;
+    this.mass.v=Math.min(14,Math.max(-4,this.mass.v*.72)+3.5);
+    this.follow.v=Math.min(10,this.follow.v*.75+1.3);
   }
   release(t){
     if(!this.down)return;
     this.tick(t);this.down=false;
+    this.energy=this.load(t-this.start);
     this.lift=Math.max(this.start+this.minimum,t);
+    this.previewPeak=t<this.lift;
   }
-  tick(t){
+  tick(t,render=false){
     if(!this.active)return;
-    if(this.down && t-this.start>5){this.down=false;this.lift=this.start+5}
     if(t-this.lift>1.84/rate()*Math.max(1,feel.ring/100)){this.reset();return}
-    const advance=(end,goal,held)=>{
-      const dt=end-this.time;
-      if(dt<=0)return;
-      this.mass.step(dt,goal,held?27:13.8*rate(),held?.74:damp());
-      this.follow.step(dt,goal,held?23:13*rate(),held?.78:damp());
-      this.fringe.step(dt,goal,held?20:12.4*rate(),held?.73:damp());
-      this.time=end;
-    };
-    advance(Math.min(t,this.lift,this.start+.24),1,true);
-    advance(Math.min(t,this.lift),.8,true);
-    if(t>this.lift && this.time<=this.lift){
-      this.mass.v=Math.min(-1.5,this.mass.v*.38-2.9);
-      this.follow.v=Math.min(-.9,this.follow.v*.35-1.6);
+    // A missed frame on a very quick tap must still show compression once.
+    if(render&&this.previewPeak&&t>=this.lift&&this.time<this.lift){
+      this.previewPeak=false;
+      const delay=t-this.lift;
+      this.lift=t;
+      this.time+=delay;
     }
-    advance(t,0,false);
+    const end=Math.min(t,this.lift);
+    while(this.time<end){
+      const next=this.time-this.start>1.2?end:Math.min(end,this.time+1/180);
+      const dt=next-this.time;
+      const goal=this.load(this.time+dt/2-this.start);
+      const hold=this.down?goal:Math.min(this.energy,goal);
+      this.mass.step(dt,hold,27,.78,false,true);
+      this.follow.step(dt,hold,23,.81,false,true);
+      this.fringe.step(dt,hold,20,.78,false,true);
+      this.time=next;
+    }
+    if(t<=this.lift)return;
+    if(this.time<=this.lift){
+      const strength=this.energy/.90;
+      this.mass.v=Math.min(-1.5*strength,this.mass.v*.34-3.65*strength);
+      this.follow.v=Math.min(-.9*strength,this.follow.v*.35-1.85*strength);
+    }
+    const dt=t-this.time;
+    this.mass.step(dt,0,13.8*rate(),damp(),false,true);
+    this.follow.step(dt,0,13*rate(),damp(),false,true);
+    this.fringe.step(dt,0,12.4*rate(),damp(),false,true);
+    this.time=t;
   }
   static supports(im){
     const raw=im?.coreModel?.getModel?.(),ids=raw?.drawables?.ids;
@@ -197,7 +219,7 @@ class Jelly {
       return drawing||flag.call(this,i);
     };
     im.draw=function(gl){
-      jelly.tick(performance.now()/1000);
+      jelly.tick(performance.now()/1000,true);
       jelly.trail.tick(performance.now()/1000);
       drawing=jelly.active||jelly.trail.active;generation++;
       try{return draw.call(this,gl)}finally{drawing=false}
@@ -209,7 +231,9 @@ class Jelly {
     };
   }
   warp(src,out,kind){
-    const gain=feel.tap/100,head=this.mass.x*gain,body=this.follow.x*gain,lag=this.fringe.x*gain-head;
+    // Soft knee keeps the highest slider values distinct within canvas margins.
+    const safe=x=>x>1.45?1.45+.96*Math.tanh((x-1.45)/.96):x<-.93?-.93-.83*Math.tanh((-x-.93)/.83):x;
+    const gain=feel.tap/100,head=safe(this.mass.x*gain),body=safe(this.follow.x*gain),fringe=safe(this.fringe.x*gain),lag=fringe-head;
     const contact=this.x,localY=this.y;
     for(let i=0;i<src.length;i+=2){
       const x=src[i], y=src[i+1],lift=Math.max(0,y+3.87);
@@ -223,7 +247,7 @@ class Jelly {
       const side=Math.max(0,1-Math.max(0,Math.abs(x)-3.15)*.94);
       const q=(x-contact)*.43,r=(y-localY)*.44;
       const dent=1/(1+q*q+r*r);
-      const extra=kind==='w'?Math.max(0,Math.min(1,(Math.abs(x)-1.28)/2))*.19*(this.fringe.x*gain-body)
+      const extra=kind==='w'?Math.max(0,Math.min(1,(Math.abs(x)-1.28)/2))*.19*(fringe-body)
                  :kind==='h'?Math.max(0,Math.min(1,(3.38-y)/3.5))*.08*lag:0;
       const bulge=(.05+.056*mix)*ground*side;
       out[i]=x+(x-.1)*bulge*m-.032*contact*h*m+extra*x*.21;

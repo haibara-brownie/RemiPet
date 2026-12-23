@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('remiAPI', {
   onPointer: cb => ipcRenderer.on('remi:point', (_, p) => cb(p)),
   onDisplay: cb => ipcRenderer.on('remi:display', () => cb()),
   onMotion: cb => ipcRenderer.on('remi:move', (_, p) => cb(p)),
+  petMenu:()=>ipcRenderer.send('remi:petMenu'),
   passPointer: on=>ipcRenderer.send('remi:passPointer',on),
   dragBy: (x,y)=>ipcRenderer.send('remi:dragBy',x,y),
   rendererReady: () => ipcRenderer.send('remi:ready'),

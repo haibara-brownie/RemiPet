@@ -402,10 +402,35 @@ ipcMain.handle('prefs:command',async(e,op,arg)=>{
  }catch{return {ok:false,state:preferences()}}
 });
 
+let openPopup;
+function showPetMenu(e){
+ const key=agentOf(e.sender);
+ if(!key||e.senderFrame!==e.sender.mainFrame||openPopup)return;
+ const win=runtime[key]?.win;
+ if(!win||win.isDestroyed()||!win.isVisible()||!runtime[key].ready)return;
+ const session=work.menus().find(item=>item.label===names[key]+' · 监听会话');
+ const items=[{label:'RemiPet · '+names[key],enabled:false},
+   ...(session?[session]:[]),
+   {label:'隐藏 '+names[key],click:()=>{
+     if(runtime[key]?.win===win)toggleAgent(key,false);
+   }},
+   {label:'桌宠显示',submenu:keys.map(k=>({label:names[k],type:'checkbox',
+     checked:!!runtime[k]?.win?.isVisible(),click:()=>toggleAgent(k,!runtime[k]?.win?.isVisible())}))},
+   {type:'separator'},{label:'设置…',click:openSettings}];
+ const popup=openPopup=Menu.buildFromTemplate(items);
+ const done=()=>{if(openPopup===popup)openPopup=null};
+ popup.once('menu-will-close',done);
+ // No CSS-to-screen conversion. Electron uses the cursor on its own display.
+ try{popup.popup({window:win,callback:done})}catch{done()}
+}
 function buildTray() {
   if(quitting)return;
   if (!tray) {
-    tray = new Tray(process.platform==='win32'?nativeImage.createFromPath(path.join(__dirname,'tray.png')):nativeImage.createEmpty());
+    const mac=process.platform==='darwin';
+    const image=nativeImage.createFromPath(path.join(__dirname,'renderer',mac?'PawTemplate.png':'PawWin.png'));
+    if(image.isEmpty())throw Error('Missing RemiPet tray icon');
+    if(mac)image.setTemplateImage(true);
+    tray = new Tray(image);
     tray.setToolTip('RemiPet');
   }
   const sizeItems = SIZE_PRESETS.map(([label, scale]) => ({
@@ -436,7 +461,6 @@ function buildTray() {
    connected.length?'监听中 · 已接入 '+connected.length+' 项':'预览 · 未接入';
   const errors=keys.filter(k=>work.summary(k).error);
   const summary=status+(errors.length?' · '+errors.length+' 项异常':'');
-  if(process.platform==='darwin')tray.setTitle('RemiPet'+(live?' · 监听中':' · 预览'));
   tray?.setToolTip('RemiPet · '+summary);
   const access=keys.map(k=>({label:names[k]+(errors.includes(k)?'（异常）':''),type:'checkbox',checked:wanted[k],enabled:k!=='claude'||!work.pending,
     click:()=>changeClient(k,!requests()[k])}));
@@ -478,7 +502,7 @@ function buildTray() {
   menu=Menu.buildFromTemplate(template);
   const take=label=>template.find(t=>t.label===label);
   const sep=()=>({type:'separator'});
-  quickMenu=Menu.buildFromTemplate([template[0],take('接入管理'),take('桌宠显示'),take('显示 / 隐藏'),sep(),
+  quickMenu=Menu.buildFromTemplate([{...template[0],label:'RemiPet · '+summary},take('接入管理'),take('桌宠显示'),take('显示 / 隐藏'),sep(),
     ...work.menus(),...(work.active.size?[sep()]:[]),{label:'设置…',accelerator:'CommandOrControl+,',registerAccelerator:false,click:openSettings},sep(),take('退出')]);
   tray?.setContextMenu(quickMenu);
   publishSettings();
@@ -671,6 +695,7 @@ app.whenReady().then(() => {
   for(const agent of AGENTS)simulate(agent,'待机');
   pointerTimer=setInterval(()=>pointerTick(),50);
 
+  ipcMain.on('remi:petMenu',showPetMenu);
   ipcMain.on('remi:passPointer',(e,on)=>{
     const a=agentOf(e.sender);
     if(a && typeof on==='boolean')runtime[a].win.setIgnoreMouseEvents(on,{forward:true});

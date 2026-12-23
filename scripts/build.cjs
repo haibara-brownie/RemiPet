@@ -35,7 +35,7 @@ async function main(){
  for(const key of ['main.js','preload.js','LICENSE','LICENSE-Live2D.md','THIRD-PARTY-NOTICES.md'])copy(key,source(key));
  for(const dir of ['backend','adapter/hook','adapter/backend','adapter/shared','shared','renderer']){
   for(const name of fs.readdirSync(path.join(root,dir))){
-   if(!/\.(js|html|css)$/.test(name))continue;
+   if(!/\.(js|html|css)$/.test(name)&&!['PawTemplate.png','PawTemplate@2x.png','PawWin.png','PawWin16.png'].includes(name))continue;
    const file=dir+'/'+name;
    let bytes=source(file);
    if(!input&&name==='pet.html')bytes=bytes.toString().replace(/<!-- 加载顺序[\s\S]*?<\/body>/,'<script src="fixture.js"></script></body>');
@@ -48,7 +48,6 @@ async function main(){
   copy('verify-main.cjs',source('scripts/verify-main.cjs'));
  }
  const productName=input?'RemiPet':'RemiPet Check';
- copy('tray.png',icon(32));
  copy('integrity.json',JSON.stringify(index,null,2));
  copy('package.json',JSON.stringify({name:pkg.name,version:pkg.version,description:pkg.description,author:pkg.author,productName,verification:!input,main:input?'main.js':'verify-main.cjs'}));
  if(target==='start'){
@@ -66,7 +65,7 @@ async function main(){
   dmg:{sign:false,writeUpdateInfo:false,contents:[
     {x:138,y:180,type:'file'},{x:402,y:180,type:'link',path:'/Applications'}
   ]},
-  nsis:{oneClick:false,perMachine:false,allowElevation:false,allowToChangeInstallationDirectory:true,
+  nsis:{oneClick:false,perMachine:false,allowElevation:false,packElevateHelper:false,allowToChangeInstallationDirectory:true,
    createDesktopShortcut:true,createStartMenuShortcut:true,runAfterFinish:false,
    deleteAppDataOnUninstall:false,differentialPackage:false,shortcutName:productName,uninstallDisplayName:productName},
 
