@@ -12,7 +12,7 @@ const sliders=Object.entries(FEEL_LIMITS).map(([k,v])=>[k,({tap:'点击弹力',s
 let state,editing=null,seq=0;
 const nav=document.querySelector('nav');
 for(const [id,label,path]of groups){
- const button=create('button',nav);
+ const button=create('button',nav);button.dataset.tab=id;
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  svg.setAttribute('viewBox','0 0 24 24');
  const line=document.createElementNS(svg.namespaceURI,'path');
@@ -135,6 +135,7 @@ document.addEventListener('visibilitychange',refreshHooks);
 $('hooks').addEventListener('toggle',refreshHooks);
 setInterval(refreshHooks,1800);
 function sync(v){
+ const initial=!state;
  syncClients(v);
  state=v;
  for(const [key]of sliders){
@@ -157,6 +158,12 @@ function sync(v){
  $('tour').disabled=!playable;$('end').disabled=!demo;
  if(!$('actions').children.length)for(const name of v.scenarios)create('button',$('actions'),name).onclick=()=>send('play',{agent:$('actor').value,name});
  for(const b of $('actions').children)b.disabled=!playable;
+ $('welcome').hidden=!v.welcome;
+ if(initial){
+  const tab=v.welcome?'session':'motion';
+  nav.querySelector('[data-tab="'+tab+'"]').click();
+  window.prefs.send('prepared').catch(()=>{});
+ }
 }
 for(const k of ['stop','tour','end','position','import'])$(k).onclick=()=>send(k);
 
@@ -199,4 +206,4 @@ window.addEventListener('blur',e=>{
 });
 window.addEventListener('pagehide',unloadSample);
 document.addEventListener('visibilitychange',()=>document.hidden?unloadSample():mountSample());
-window.prefs.watch(sync);send('read');nav.firstChild.click();
+window.prefs.watch(sync);send('read');

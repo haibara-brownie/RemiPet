@@ -3,7 +3,35 @@
 const {app,BrowserWindow,dialog}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const smoke=process.argv.includes('--smoke');
-const temp=fs.mkdtempSync(path.join(os.tmpdir(),'remipet-check-'));
+const visit=process.argv.find(x=>['--verify-first','--verify-return'].includes(x));
+const temp=visit?path.join(os.tmpdir(),'remipet-check-onboarding'):fs.mkdtempSync(path.join(os.tmpdir(),'remipet-check-'));
+if(visit){
+ if(!process.env.GITHUB_ACTIONS||!path.basename(os.tmpdir()).startsWith('remi-smoke-'))app.exit(2);
+ if(visit==='--verify-first')fs.mkdirSync(temp);
+ const fail=()=>app.exit(1);
+ const finish=()=>{
+  if(fs.existsSync(path.join(temp,'config.json'))||fs.existsSync(path.join(temp,'usage'))||
+   !fs.existsSync(path.join(temp,'welcome.json')))return fail();
+  fs.writeFileSync(path.join(temp,visit.slice(2)),'ok');
+  app.quit();
+ };
+ setTimeout(fail,25000).unref();
+ if(visit==='--verify-first'){
+  app.once('browser-window-created',(_,win)=>{
+   if(fs.existsSync(path.join(temp,'welcome.json')))return fail();
+   win.once('show',async()=>{
+    const ok=await win.webContents.executeJavaScript(`!document.getElementById('session').hidden &&
+     !document.getElementById('welcome').hidden && document.querySelectorAll('#clientRows input[type=checkbox]').length===10 &&
+     !document.querySelector('#clientRows input:checked') && !document.querySelector('iframe')`);
+    if(!ok||!win.isVisible()||BrowserWindow.getAllWindows().length!==1)return fail();
+    win.close();finish();
+   });
+  });
+ }else{
+  app.on('browser-window-created',fail);
+  app.once('ready',()=>setTimeout(finish,1300));
+ }
+}
 const mark=message=>fs.appendFileSync(path.join(temp,'progress'),message+'\n');
 if(smoke){
  mark('main loaded');
@@ -28,5 +56,5 @@ if(smoke){
  });
 }
 app.setPath('userData',temp);
-fs.writeFileSync(path.join(temp,'config.json'),JSON.stringify({agents:{codex:true,claude:false},allHidden:smoke}));
+if(!visit)fs.writeFileSync(path.join(temp,'config.json'),JSON.stringify({agents:{codex:true,claude:false},allHidden:smoke}));
 require('./main');

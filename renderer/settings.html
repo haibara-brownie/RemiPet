@@ -3,7 +3,7 @@
 <title>RemiPet 设置</title><link rel="stylesheet" href="settings.css"></head>
 <body><aside><h1>RemiPet</h1><nav aria-label="设置分类"></nav><footer><b id="status"></b><p>设置会自动保存到本机</p></footer></aside>
 <main><header><h2></h2><span role="status" id="message"></span></header>
-<section id="motion">
+<section id="motion" hidden>
 <div class="try"><div id="stageSample"><span id="sampleNotice" role="status">正在加载蕾米…</span><button id="again" hidden>重试</button></div>
 <p>框内任意位置都能拖动，松手回中</p><button id="tap">点一下</button><button id="sling">甩一下</button></div>
 <div><div class="card" id="sliders"></div><div class="end"><button id="reset">恢复默认手感</button></div></div>
@@ -14,6 +14,11 @@
 <div class="line"><div>从 Spine 复制尺寸和位置<p>仅限预览模式，执行前会再次确认。</p></div><button id="import">复制布局…</button></div></div>
 </section>
 <section id="session" hidden>
+<div id="welcome" hidden>
+  <b>欢迎使用 RemiPet</b>
+  <p>默认不监听任何客户端。只想看桌宠就打开「显示」，需要跟随会话再打开「接入」。</p>
+  <p>关闭窗口后，可从爪印菜单选择「设置…」再次打开。</p>
+</div>
 <div class="card sources"><div class="source head"><span>客户端</span><span>状态</span><span>今日 token</span><span>接入</span><span>显示</span><span></span></div><div id="clientRows"></div></div>
 <div class="session-bar"><p>接入与显示分别记住。关闭显示仍会监听，关闭接入才停止。</p><button id="stop">停止全部</button></div>
 <details id="hooks"><summary>本机 Hook 管理　<span id="hookSummary" aria-live="polite"></span></summary>

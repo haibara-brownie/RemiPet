@@ -19,5 +19,13 @@ try{
   }
   throw result.error||Error('Fixture startup failed: '+result.status);
  }
+ if(process.env.GITHUB_ACTIONS){
+  for(const visit of ['verify-first','verify-return']){
+   const run=spawnSync(executable,['--'+visit,...options.slice(1)],{env,timeout:40000,stdio:'inherit'});
+   if(run.status!==0||!fs.existsSync(path.join(dir,'remipet-check-onboarding',visit)))
+    throw run.error||Error('Packaged '+visit+' failed');
+   console.log('Packaged '+visit+' passed on '+process.platform);
+  }
+ }
  console.log('Packaged verification window and preload ready on '+process.platform+' '+process.arch);
 }finally{fs.rmSync(dir,{force:true,recursive:true,maxRetries:5})}

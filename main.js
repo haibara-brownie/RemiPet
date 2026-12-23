@@ -19,6 +19,7 @@ const verification=require('./package.json').verification===true;
 if(!verification)app.setPath('userData',path.join(base,'RemiPet Jelly'));
 const data=app.getPath('userData');
 const CONFIG_PATH=path.join(data,'config.json');
+const onboarding=require('./backend/onboarding');
 const {session}=require('electron');
 let menu, pointerTimer;
 let work;
@@ -163,7 +164,10 @@ function configureBridge(add){
 }
 
 function loadConfig() {
-  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) || {}; } catch { return {}; }
+  try {
+    const cfg=JSON.parse(fs.readFileSync(CONFIG_PATH,'utf8'));
+    return cfg && typeof cfg==='object' && !Array.isArray(cfg) ? cfg : {};
+  } catch { return {}; }
 }
 
 let configFailed=false;
@@ -316,7 +320,7 @@ function pushRealState(agent) {
   if (agent !== demoAgent) pushUpdate(agent, buildRealState(agent));
 }
 
-let settingsWindow=null,quickMenu=null;
+let settingsWindow=null,quickMenu=null,settingsReady=null,welcoming=false;
 const defaults=Object.freeze({tap:100,stretch:100,speed:100,ring:100});
 const limits=require('./renderer/limits');
 const configPath=path.join(__dirname,'renderer/settings.html');
@@ -328,7 +332,7 @@ function feelValues(){
 function preferences(){
  const enabled=agentsCfg(),visible=agentsNow().some(k=>runtime[k].win?.isVisible());
  const wanted=requests();
- return {clients:keys.map(k=>({...work.summary(k),wanted:wanted[k]})),hooks:verification?{claude:{label:'验证包'},google:{label:'验证包'}}:{claude:claudeSetup.status(),google:bridge.status()},feel:feelValues(),enabled,visible,mode:work.mode,status:menu.items[0].label,
+ return {welcome:welcoming,clients:keys.map(k=>({...work.summary(k),wanted:wanted[k]})),hooks:verification?{claude:{label:'验证包'},google:{label:'验证包'}}:{claude:claudeSetup.status(),google:bridge.status()},feel:feelValues(),enabled,visible,mode:work.mode,status:menu.items[0].label,
   scale:winSize().scale,
   scenarios:Object.keys(scenarios),sizes:SIZE_PRESETS,models:null
  };
@@ -352,8 +356,10 @@ function localShortcut(win){
 function openSettings(){
  if(settingsWindow&&!settingsWindow.isDestroyed()){
    if(settingsWindow.isMinimized())settingsWindow.restore();
+   if(settingsReady)return;
    settingsWindow.show();settingsWindow.focus();return;
  }
+ welcoming=onboarding.needsWelcome(data);
  const panel=settingsWindow=new BrowserWindow({title:'RemiPet 设置',width:868,height:592,minWidth:644,minHeight:452,
    show:false,fullscreenable:false,titleBarStyle:process.platform==='darwin'?'hiddenInset':'default',autoHideMenuBar:true,backgroundColor:'#00000000',
    webPreferences:{preload:path.join(__dirname,'renderer/prefs-preload.js'),devTools:false,sandbox:true,contextIsolation:true,nodeIntegration:false}});
@@ -361,13 +367,29 @@ function openSettings(){
  panel.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  panel.webContents.on('will-navigate',e=>e.preventDefault());
  panel.webContents.on('will-attach-webview',e=>e.preventDefault());
- panel.once('ready-to-show',()=>{if(!panel.isDestroyed())panel.show()});
- panel.on('closed',()=>{if(settingsWindow===panel)settingsWindow=null});
- panel.loadFile(configPath);
+ const failed=()=>{
+   if(settingsWindow!==panel || panel.isDestroyed() || quitting)return;
+   panel.destroy();
+   explain('设置未能显示，请从爪印菜单重新打开设置。');
+ };
+ const timeout=setTimeout(failed,15000);
+ const prepared=onboarding.present(panel,welcoming,()=>{
+   try{onboarding.markShown(data)}
+   catch{explain('首次提示未能保存。请检查应用数据目录的写入权限，下次启动会重试。')}
+ },failed);
+ settingsReady=()=>{prepared()};
+ panel.once('show',()=>{clearTimeout(timeout);settingsReady=null});
+ panel.on('closed',()=>{
+   clearTimeout(timeout);
+   if(settingsWindow===panel){settingsWindow=null;settingsReady=null;welcoming=false}
+ });
+ panel.webContents.once('render-process-gone',failed);
+ panel.loadFile(configPath).catch(failed);
 }
 function prefCommand(op,arg){
  if(verification&&['googleHook','claudeHook','import'].includes(op))return explain('验证包不修改客户端配置。');
  if(op==='read')return;
+ if(op==='prepared')return settingsReady?.();
  if(op==='client'&&keys.includes(arg?.key)&&typeof arg.on==='boolean')return changeClient(arg.key,arg.on);
  if(op==='clientVisible'&&keys.includes(arg?.key)&&typeof arg.on==='boolean')return toggleAgent(arg.key,arg.on);
  if(op==='claudeHook'&&typeof arg==='boolean')return configureClaude(arg);
@@ -743,6 +765,7 @@ app.whenReady().then(() => {
   const en=agentsCfg(),wanted=requests();
   for(const key of keys)if(en[key]){ensureCore(key);createPet(key)}
   for(const key of keys)if(wanted[key])changeClient(key,true,true);
+  if(onboarding.needsWelcome(data)&&onboarding.interactive(app))openSettings();
 
 });
 
