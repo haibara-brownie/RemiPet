@@ -5,7 +5,15 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require(
 function project(v,home=os.homedir()){
  const id=v.conversationId;
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)||v.rootConversationId&&v.rootConversationId!==id)return;
- const source=['agy','antigravity'].find(k=>v.transcriptPath===path.join(home,'.gemini',k==='agy'?'antigravity-cli':k,'brain',id,'.system_generated/logs/transcript.jsonl'));
+ let source=['agy','antigravity'].find(k=>v.transcriptPath===path.join(home,'.gemini',k==='agy'?'antigravity-cli':k,'brain',id,'.system_generated/logs/transcript.jsonl'));
+ let scope;
+ if(!source&&typeof v.transcriptPath==='string'){
+  const dir=path.join(home,'Library/Application Support/Orca/agy-sessions');
+  const part=path.relative(dir,v.transcriptPath).split(path.sep)[0];
+  if(/^[0-9a-f]{32}$/i.test(part)&&v.transcriptPath===path.join(dir,part,'brain',id,'.system_generated/logs/transcript.jsonl')){
+   source='agy';scope=part;
+  }
+ }
  if(!source)return;
  const name=v.toolCall?.name||'';
  let state;
@@ -21,7 +29,7 @@ function project(v,home=os.homedir()){
  if(state==='working')event.tool_name=/run_command|write|edit|replace|shell|exec|patch|delete|create/i.test(name)?'Bash':'Read';
  const base=typeof v.cwd==='string'?path.basename(v.cwd):'';
  const cwd=/^[\p{L}\d_. -]{1,32}$/u.test(base)&&!/(?:token|password|secret|sk-)/i.test(base)?base:undefined;
- return {source,id,time:Date.now(),event,cwd};
+ return {source,id,scope,begin:v.hookEventName==='PreInvocation',time:Date.now(),event,cwd};
 }
 if(require.main===module){
  let size=0,input=[];

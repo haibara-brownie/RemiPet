@@ -117,10 +117,10 @@ class Work {
     const feed=new Feed(k,core,()=>this.schedule(),{signals:k==='dsh'?null:f=>this.bridge.drain(f)});
     feed.onActivity=()=>this.signal(k);
     // An exact mirror has a single owner for this connection lifetime.
-    feed.claim=(id,seq,at,n)=>{
+    feed.claim=(id,seq,at,n,identity)=>{
       const day=new Date().toDateString();
       if(this.ownerDay!==day){this.owners.clear();this.ownerDay=day}
-      const tag=[id,seq,at,n].join('/');
+      const tag=identity?id+'/'+identity:[id,seq,at,n].join('/');
       if(!this.owners.has(tag))this.owners.set(tag,k);
       return this.owners.get(tag)===k;
     };

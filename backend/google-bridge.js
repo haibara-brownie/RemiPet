@@ -34,7 +34,9 @@ class Bridge{
   const old=existing?read(file):null;
   const config=old===null?{}:JSON.parse(old);
   if(!config||Array.isArray(config)||typeof config!=='object')throw Error('格式不支持');
-  const schema=add?this.schema():config[group];
+  const schema=this.schema();
+  const original=add?null:read(fileJS);
+  if(!add&&this.status().code!=='owned')throw Error('配置已修改，请重试');
   if(Object.hasOwn(config,group)&&JSON.stringify(config[group])!==JSON.stringify(schema))throw Error('同名组已被修改，请手动核对');
   if(add){
    fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});
@@ -48,7 +50,7 @@ class Bridge{
    }catch(e){if(created)fs.unlinkSync(fileJS);throw e}
   }else{
    if(config[group]){delete config[group];replace(file,JSON.stringify(config,null,2)+'\n',old)}
-   if(fs.existsSync(fileJS)&&read(fileJS)===read(path.join(__dirname,'google-signal.js')))fs.unlinkSync(fileJS);
+   if(fs.existsSync(fileJS)&&read(fileJS)===original)fs.unlinkSync(fileJS);
   }
  }
  async drain(feed){

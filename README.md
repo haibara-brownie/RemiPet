@@ -2,14 +2,29 @@
 
 RemiPet 是常驻菜单栏或系统托盘的桌面伙伴。内置蕾米会随本机编程助手的活动切换阅读、赶稿、思考、等待、完成等 11 种动作。
 
+## 0.3.1 更新
+
+|客户端|名牌|接入说明|
+|---|---|---|
+|Claude Code|珊瑚橙|沿用本地 Hook 和可见窗口的审批卡|
+|Codex|石墨灰|读取本地会话，审批仍在原客户端|
+|agy CLI|青绿色|也用于 Orca 内的 Antigravity ACP 会话|
+|Antigravity 桌面|紫色|独立桌面应用使用这一行|
+|DeepSeek Harness（DSH）|蓝色|识别本地会话记录|
+
+- 在 Mac 上按 Orca 已确认的 ACP 原生会话标识匹配独立日志目录，补齐工具动作和今日 token。相同会话的标准日志与镜像合并，手选锁定仍按来源与会话区分。
+- 结合当前轮的 ACP 结果、Stop 或最新空闲摘要判断完成。单个工具步骤结束不会直接触发完工。只有日志而缺乏明确结束证据时，可能仍需等待客户端写入终态。
+- 修复桌面端重用步骤编号时漏计不同时间记录的问题。计量基于本机日志，不能用来推算订阅余额。
+- 已安装的旧 Google Hook 可继续提供标准路径信号。需要新脚本时可在本机 Hook 管理中明确卸载再安装。仅使用已识别的标准或 Orca 日志无需额外安装 Hook。
+
 ## 下载与快速上手
 
-[RemiPet 0.3.0 发行页](https://github.com/haibara-brownie/RemiPet/releases/tag/v0.3.0) 提供含运行模型的安装包。请选择对应系统，并下载同名校验文件。
+[RemiPet 0.3.1 发行页](https://github.com/haibara-brownie/RemiPet/releases/tag/v0.3.1) 提供含运行模型的安装包。请选择对应系统，并下载同名校验文件。
 
 |系统|安装包|校验文件|
 |---|---|---|
-|macOS 13+，Apple Silicon|[DMG](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-arm64.dmg)|[SHA-256](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-arm64.dmg.sha256)|
-|Windows x64|[Setup.exe](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-x64-Setup.exe)|[SHA-256](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.0/RemiPet-0.3.0-x64-Setup.exe.sha256)|
+|macOS 13+，Apple Silicon|[DMG](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.1/RemiPet-0.3.1-arm64.dmg)|[SHA-256](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.1/RemiPet-0.3.1-arm64.dmg.sha256)|
+|Windows x64|[Setup.exe](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.1/RemiPet-0.3.1-x64-Setup.exe)|[SHA-256](https://github.com/haibara-brownie/RemiPet/releases/download/v0.3.1/RemiPet-0.3.1-x64-Setup.exe.sha256)|
 
 Mac 使用本地 ad hoc 签名，未经 Apple 公证。Windows 使用测试自签名，系统默认不信任此证书。含模型的 Windows 安装包已解包验签，尚未在 Windows 实机运行。请先阅读下方的安装与安全说明。
 
@@ -36,8 +51,8 @@ Windows 将最后一行换成 `npm run build:win`。在打包的同一台目标�
 
 |目标|公开验证安装包|本地完整安装包|
 |---|---|---|
-|macOS arm64|dist/check/mac/RemiPet-Check-0.3.0-arm64.dmg|dist/full/mac/RemiPet-0.3.0-arm64.dmg|
-|Windows x64|dist/check/win/RemiPet-Check-0.3.0-x64-Setup.exe|dist/full/win/RemiPet-0.3.0-x64-Setup.exe|
+|macOS arm64|dist/check/mac/RemiPet-Check-0.3.1-arm64.dmg|dist/full/mac/RemiPet-0.3.1-arm64.dmg|
+|Windows x64|dist/check/win/RemiPet-Check-0.3.1-x64-Setup.exe|dist/full/win/RemiPet-0.3.1-x64-Setup.exe|
 
 验证包用无角色的标签检查 Electron 外壳、托盘、渲染页与 IPC，使用临时配置，不连接真实客户端，无法验收角色动画。Actions 中的 **Verify packages** 只允许手动运行，仅构建和启动验证包，不上传产物。每个产物附同名 .sha256。构建命令不发布。macOS 上可以用 `bash scripts/verify-installer.sh` 检查验证镜像、挂载复制、验签和启动。Windows CI 限定 GitHub 托管的临时机器，使用无模型包静默安装、检查注册项与快捷方式、启动、重装并卸载。
 
@@ -72,13 +87,13 @@ npm run build:win -- --input "D:\private-input"
 
 ### macOS 13 及以上 · Apple Silicon
 
-在 DMG 所在目录运行 `shasum -a 256 -c RemiPet-0.3.0-arm64.dmg.sha256` 和 `hdiutil verify RemiPet-0.3.0-arm64.dmg`。双击 DMG，把 RemiPet.app 拖到 Applications，再推出镜像，从应用程序打开。无系统目录写权限时可拖到个人的 ~/Applications。应用只用本地临时签名，无公证。仅在已确认来源、完整性且只是系统无法验证开发者时，参考 [Apple 的单应用说明](https://support.apple.com/zh-cn/102445)。
+在 DMG 所在目录运行 `shasum -a 256 -c RemiPet-0.3.1-arm64.dmg.sha256` 和 `hdiutil verify RemiPet-0.3.1-arm64.dmg`。双击 DMG，把 RemiPet.app 拖到 Applications，再推出镜像，从应用程序打开。无系统目录写权限时可拖到个人的 ~/Applications。应用只用本地临时签名，无公证。仅在已确认来源、完整性且只是系统无法验证开发者时，参考 [Apple 的单应用说明](https://support.apple.com/zh-cn/102445)。
 
 同一版本系列升级前退出旧进程，备份配置并替换同一位置的应用。若从 Spine 迁移，先保留旧应用，核对 Claude 的命令路径。仍指向旧应用时，在没有待审批的情况下从原安装方移除旧注册，退出旧版，再安装新应用并按需从设置重装独立 Hook。也可让两版处于不同目录并保留旧应用供兼容 Hook 使用，避免同时监听。不要先覆盖脚本仍被引用的同名应用。首次使用时可以在预览模式复制 Spine 布局。删除前按下方说明处理 Hook 并退出，再将应用移入废纸篓。
 
 ### Windows x64
 
-建议 Windows 11。执行 `Get-FileHash -Algorithm SHA256 .\RemiPet-0.3.0-x64-Setup.exe`，比对可信摘要。发行包的主程序、卸载程序和安装器使用同一份 Authenticode 测试自签名，无可信时间戳。系统仍可能提示未知发布者或显示 [SmartScreen 警告](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)。本地源码构建默认不使用发行者签名。运行安装向导，为当前用户选择独立目录，安装后从开始菜单或桌面打开 RemiPet。不要指向已有其他文件的目录。更新前退出应用，再用同一产品的新版安装程序覆盖安装。卸载前关闭接入并卸载本版 Hook，再到“设置 → 应用 → 已安装的应用”选择 RemiPet 卸载。个人设置保留。旧便携包没有安装记录，退出后移走旧程序目录，勿同时运行。
+建议 Windows 11。执行 `Get-FileHash -Algorithm SHA256 .\RemiPet-0.3.1-x64-Setup.exe`，比对可信摘要。发行包的主程序、卸载程序和安装器使用同一份 Authenticode 测试自签名，无可信时间戳。系统仍可能提示未知发布者或显示 [SmartScreen 警告](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)。本地源码构建默认不使用发行者签名。运行安装向导，为当前用户选择独立目录，安装后从开始菜单或桌面打开 RemiPet。不要指向已有其他文件的目录。更新前退出应用，再用同一产品的新版安装程序覆盖安装。卸载前关闭接入并卸载本版 Hook，再到“设置 → 应用 → 已安装的应用”选择 RemiPet 卸载。个人设置保留。旧便携包没有安装记录，退出后移走旧程序目录，勿同时运行。
 
 ## 开始使用
 
@@ -88,7 +103,7 @@ npm run build:win -- --input "D:\private-input"
 |---|---|---|
 |Codex|本地 sessions 日志，支持 CODEX_HOME|只读增量，审批留在客户端|
 |Claude Code|本地 Hook、Node.js、可用的回环端口 41560|需启用 Hook，普通聊天不适用。仅可见窗口和支持的请求能显示审批卡|
-|agy CLI|本机活动日志，可选 Google Hook|不查询订阅额度|
+|agy CLI|标准日志、Orca ACP 元数据及对应作用域日志，可选 Google Hook|纯 CLI 无可靠标签时请手动回原端|
 |Antigravity 桌面|本机桌面日志，与 agy 共用可选 Hook|重复计量按相同记录去重|
 |DeepSeek Harness|本地会话日志，压缩文件另需 zstd|仅支持可识别的记录格式|
 
@@ -106,4 +121,4 @@ macOS 的 Orca、终端和桌面定位依赖客户端版本、安装位置与系
 
 ## 许可
 
-原创代码适用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)，请阅读第 2 条对排除方和传递的限制。代码许可不涵盖美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。LICENSE 附录中不提供安装包的说明针对历史 Spine 版本。0.3.0 的 Release 只提供内置 Live2D 角色的成品与校验文件，不含 Spine Runtime。Git 源码不包含私有模型、SDK 运行库、安装包或签名凭据。
+原创代码适用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)，请阅读第 2 条对排除方和传递的限制。代码许可不涵盖美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。LICENSE 附录中不提供安装包的说明针对历史 Spine 版本。0.3.1 的 Release 只提供内置 Live2D 角色的成品与校验文件，不含 Spine Runtime。Git 源码不包含私有模型、SDK 运行库、安装包或签名凭据。

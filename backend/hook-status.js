@@ -103,10 +103,11 @@ function inspectGoogle(bridge,group){
   if(!object(entry)||!entry.SessionStart&&Object.keys(entry).length===1&&'enabled' in entry)return conflict();
   if(Object.values(entry).some(items=>Array.isArray(items)&&items.some(h=>h?.disabled||h?.enabled===false||h?.hooks?.some(x=>x.disabled||x.enabled===false))))return disabled();
   if(!script)return partial();
-  if(script!==fs.readFileSync(path.join(__dirname,'google-signal.js'),'utf8'))return conflict();
+  const old=hash(script)==='a1afc901b28bf6526f423a17b22c00adf2cd3dfffb539989252a4f3ea8c36253';
+  if(!old&&script!==fs.readFileSync(path.join(__dirname,'google-signal.js'),'utf8'))return conflict();
   const expected=nodes.map(n=>[n,bridge.schema(n)]).find(([,s])=>equal(s,entry));
   if(!expected)return Object.keys(bridge.schema(nodes[0])).some(k=>!entry[k])?partial():conflict();
-  return executable(expected[0])?result('owned','agy CLI 与 Antigravity 共用，可补充即时事件。'):partial();
+  return executable(expected[0])?result('owned',old?'旧版脚本可继续使用。若需更新，请先卸载再安装。':'agy CLI 与 Antigravity 共用，可补充即时事件。'):partial();
  }catch{return unknown()}
 }
 function guard(status,add){
