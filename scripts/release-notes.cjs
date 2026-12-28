@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.join(__dirname,'..'),version=require('../package.json').version;
 assert(/^\d+\.\d+\.\d+$/.test(version));
 function check(file,required){
- const md=fs.readFileSync(path.join(root,file),'utf8');
+ const md=fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n');
  const links=new Set([...md.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map(m=>m[1]));
  for(const name of required){
   const ref='docs/media/'+name;
