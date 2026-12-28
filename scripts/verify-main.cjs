@@ -21,7 +21,10 @@ if(visit){
    if(fs.existsSync(path.join(temp,'welcome.json')))return fail();
    win.once('show',async()=>{
     const ok=await win.webContents.executeJavaScript(`!document.getElementById('session').hidden &&
-     !document.getElementById('welcome').hidden && document.querySelectorAll('#clientRows input[type=checkbox]').length===10 &&
+     !document.getElementById('welcome').hidden && document.querySelectorAll('#clientRows .source input[type=checkbox]').length===10 &&
+     ['codex','claude','agy','antigravity','dsh'].every(k=>['watch','window'].every(prefix=>
+       document.getElementById(prefix+'-'+k)?.checked===false)) &&
+     document.getElementById('agyReplySummary')?.checked===false &&
      !document.querySelector('#clientRows input:checked') && !document.querySelector('iframe')`);
     if(!ok||!win.isVisible()||BrowserWindow.getAllWindows().length!==1)return fail();
     win.close();finish();
