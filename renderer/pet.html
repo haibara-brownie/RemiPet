@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src blob:; base-uri 'none'; object-src 'none'">
 <title>RemiPet</title>
+<link rel="stylesheet" href="palette.css">
 <style>
   html, body {
     margin: 0; padding: 0; overflow: hidden;
@@ -31,11 +32,11 @@
     margin: 6px auto 0;
     max-width: calc(100% - 20px);
     padding: 6px 10px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 2px solid #b03a4a;
+    background: var(--paper);
+    border: 2px solid var(--badge);
     border-radius: 14px;
-    font-size: 12px; line-height: 1.45; color: #3a2a2e;
-    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    font-size: 12px; line-height: 1.45; color: var(--ink);
+    box-shadow: 0 0 0 1px #ffffffcf, 0 3px 7px #0003;
     /* 不显示时必须彻底出布局(display:none)——只调透明度的话,
        残留文本会继续占位,把人物区悄悄挤小 */
     display: none;
@@ -47,14 +48,14 @@
     from { opacity: 0; transform: translateY(4px) scale(.95); }
     to { opacity: 1; transform: none; }
   }
-  /* Codex 宠配色(OpenAI 绿);写在 tone 规则前面,warn/error 色优先级不受影响 */
-  .agent-codex #bubble { border-color: #0f9377; }
-  .agent-codex #bubble::after { border-top-color: #0f9377; }
-  .agent-codex #actions button { border-color: #0f9377; }
-  #bubble.tone-error { border-color: #d33; background: #fff0f0; color: #8a1f1f; }
-  #bubble.tone-error::after { border-top-color: #d33; }
-  #bubble.tone-warn { border-color: #e8a020; background: #fffbe8; }
-  #bubble.tone-warn::after { border-top-color: #e8a020; }
+  #bubble[data-mark] #bubble-text::before {
+    content: attr(data-mark); display:inline-block; vertical-align:1px;
+    background:var(--badge); color:white; font-weight:700;
+    font-size:10px; line-height:15px; padding:0 5px; margin-right:4px; border-radius:6px;
+  }
+  #bubble[data-mark="出错"] #bubble-text::before {background:#ad2534}
+  #bubble[data-mark="完成"] #bubble-text::before {background:#146543}
+  #bubble:is([data-mark="审批"],[data-mark="等待"],[data-mark="提醒"]) #bubble-text::before {background:#864609}
 
   /* 操作按钮行(批准/拒绝/去回复)——必须可点击,脱离拖拽区 */
   #actions {
@@ -72,9 +73,9 @@
     white-space: nowrap;
     padding: 4px 12px;
     border-radius: 12px;
-    border: 2px solid #b03a4a;
-    background: #fff;
-    color: #3a2a2e;
+    border: 2px solid var(--badge);
+    background: var(--paper);
+    color: var(--ink);
     cursor: pointer;
     box-shadow: 0 1px 4px rgba(0,0,0,.25);
   }
@@ -89,13 +90,13 @@
   }
   #actions button:hover { filter: brightness(0.94); }
   #actions button:active { transform: translateY(1px); }
-  #btn-allow { background: #2e9e5b !important; border-color: #21763f !important; color: #fff !important; }
-  #btn-deny { background: #d24a4a !important; border-color: #a13030 !important; color: #fff !important; }
+  #btn-allow { background: #187348 !important; border-color: #21763f !important; color: #fff !important; }
+  #btn-deny { background: #b22a3e !important; border-color: #a13030 !important; color: #fff !important; }
   #bubble::after {
     content: ""; position: absolute; left: 50%; bottom: -8px;
     transform: translateX(-50%);
     border: 8px solid transparent; border-bottom: none;
-    border-top: 8px solid #b03a4a;
+    border-top: 8px solid var(--badge);
   }
 
   /* 人物区由剩余空间决定，画布的像素尺寸不能反过来参与 flex 布局。 */
@@ -119,11 +120,7 @@
     box-shadow: 0 1px 2px rgba(0,0,0,.26);
     -webkit-app-region: drag;
   }
-  .agent-claude { --badge:#bd4828; }
-  .agent-codex { --badge:#424955; }
-  .agent-agy { --badge:#00766d; }
-  .agent-antigravity { --badge:#7545ba; }
-  .agent-dsh { --badge:#165fcc; }
+  #nametag[hidden] {display:none!important;pointer-events:none;-webkit-app-region:no-drag}
   /* 文本内层负责裁切;超出用渐隐提示还有内容 */
   #bubble-text {
     display: block;

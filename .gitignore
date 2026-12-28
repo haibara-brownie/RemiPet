@@ -34,3 +34,9 @@ renderer/spine-data.js
 !renderer/PawTemplate@2x.png
 !renderer/PawWin.png
 !renderer/PawWin16.png
+
+# Curated documentation renders only. No private inputs or desktop captures.
+!docs/media/clients.png
+!docs/media/bubbles.png
+!docs/media/activity.gif
+!docs/media/appearance.png

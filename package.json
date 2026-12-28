@@ -1,6 +1,6 @@
 {
   "name": "remi-pet",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "RemiPet 桌面伙伴",
   "main": "main.js",
   "private": true,

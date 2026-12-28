@@ -32,7 +32,7 @@ async function send(op,arg){
  try{
   const r=await window.prefs.send(op,arg);if(id!==seq)return;
   sync(r.state);if(!r.ok)throw Error();
-  $('message').textContent=['agyReplySummary','feel','defaults','size','agent'].includes(op)?'已保存':'';
+  $('message').textContent=['nametag','agyReplySummary','feel','defaults','size','agent'].includes(op)?'已保存':'';
   $('message').className='';
  }catch{$('message').className='error';$('message').textContent='设置未生效，请检查权限或当前模式'}
 }
@@ -144,7 +144,24 @@ window.addEventListener('focus',refreshHooks);
 document.addEventListener('visibilitychange',refreshHooks);
 $('hooks').addEventListener('toggle',refreshHooks);
 setInterval(refreshHooks,1800);
+function syncNametags(v){
+ const all=$('tags-all');
+ all.checked=v.nametags.all;
+ all.onchange=()=>send('nametag',{key:'all',on:all.checked});
+ for(const {key,name} of v.clients){
+  let el=$('tags-'+key);
+  if(!el){
+   const row=create('label',$('tagList'));row.className='tag-row agent-'+key;
+   create('span',row,name);
+   el=create('input',row);el.type='checkbox';el.role='switch';el.id='tags-'+key;
+   el.setAttribute('aria-label',name+' 名牌');
+   el.onchange=()=>send('nametag',{key,on:el.checked});
+  }
+  el.checked=v.nametags.each[key];el.disabled=!all.checked;
+ }
+}
 function sync(v){
+ syncNametags(v);
  const initial=!state;
  syncClients(v);
  state=v;

@@ -1,0 +1,6 @@
+/* Keep the label, speech outline, tail and layout samples on the same palette. */
+.agent-codex       { --badge:#414b5b; --paper:#e4e9ef; --ink:#202936; }
+.agent-claude      { --badge:#b74221; --paper:#ffe1d3; --ink:#64250e; }
+.agent-agy         { --badge:#00746a; --paper:#cef5e9; --ink:#063f39; }
+.agent-antigravity { --badge:#7542b2; --paper:#f0dfff; --ink:#422064; }
+.agent-dsh         { --badge:#145dc0; --paper:#d7eaff; --ink:#103969; }

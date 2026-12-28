@@ -72,3 +72,10 @@ input[type=checkbox]:checked{background:#30af62}input[type=checkbox]:before{cont
 #welcome b{font-size:14px;font-weight:600}
 #welcome p{margin:3px 0 0;color:inherit;font-size:12px;line-height:1.5}
 @media(max-height:540px){#welcome{padding:9px 12px;margin-bottom:10px}}
+
+#tagList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;padding:8px 0 10px;border-top:1px solid var(--rule)}
+.tag-row{display:flex;align-items:center;justify-content:space-between;min-height:36px;gap:4px}
+.tag-row span{font:600 11px/20px -apple-system,"Segoe UI",sans-serif;background:var(--paper);border:1.5px solid var(--badge);color:var(--ink);padding:0 8px;border-radius:10px}
+.tag-row input{flex-shrink:0}
+.tag-row input:disabled{opacity:.42;cursor:default}
+@media(max-width:720px){#tagList{column-gap:14px}.tag-row span{padding-inline:5px}}

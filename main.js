@@ -330,10 +330,25 @@ function feelValues(){
  const f=loadConfig().feel||{};
  return Object.fromEntries(Object.keys(defaults).map(k=>[k,Number.isInteger(f[k])&&f[k]>=limits[k][0]&&f[k]<=limits[k][1]?f[k]:100]));
 }
+function nameplatePrefs(){
+ const cfg=loadConfig();
+ return {all:cfg.showNametags!==false,each:Object.fromEntries(keys.map(k=>[k,cfg.nametags?.[k]!==false]))};
+}
+function hasNameplate(key,p=nameplatePrefs()){return p.all && p.each[key]}
+function setNameplate(key,on){
+ const patch=key==='all'?{showNametags:on}:{nametags:{...loadConfig().nametags,[key]:on}};
+ if(!saveConfig(patch))throw Error('save');
+ const prefs=nameplatePrefs();
+ for(const k of agentsNow()){
+  const win=runtime[k]?.win;
+  if(win&&!win.isDestroyed())win.webContents.send('pet:nametag',hasNameplate(k,prefs));
+ }
+ publishSettings();
+}
 function preferences(){
  const enabled=agentsCfg(),visible=agentsNow().some(k=>runtime[k].win?.isVisible());
  const wanted=requests();
- return {agyReplySummary:work.agyReplySummary,welcome:welcoming,clients:keys.map(k=>({...work.summary(k),wanted:wanted[k]})),hooks:verification?{claude:{label:'验证包'},google:{label:'验证包'}}:{claude:claudeSetup.status(),google:bridge.status()},feel:feelValues(),enabled,visible,mode:work.mode,status:menu.items[0].label,
+ return {nametags:nameplatePrefs(),agyReplySummary:work.agyReplySummary,welcome:welcoming,clients:keys.map(k=>({...work.summary(k),wanted:wanted[k]})),hooks:verification?{claude:{label:'验证包'},google:{label:'验证包'}}:{claude:claudeSetup.status(),google:bridge.status()},feel:feelValues(),enabled,visible,mode:work.mode,status:menu.items[0].label,
   scale:winSize().scale,
   scenarios:Object.keys(scenarios),sizes:SIZE_PRESETS,models:null
  };
@@ -390,6 +405,7 @@ function openSettings(){
 function prefCommand(op,arg){
  if(verification&&['googleHook','claudeHook','import'].includes(op))return explain('验证包不修改客户端配置。');
  if(op==='read')return;
+ if(op==='nametag'&&(arg?.key==='all'||keys.includes(arg?.key))&&typeof arg.on==='boolean')return setNameplate(arg.key,arg.on);
  if(op==='agyReplySummary'&&typeof arg==='boolean'){
    if(!arg)work.setAgyReplySummary(false);
    if(!saveConfig({agyReplySummary:arg}))throw Error('save');
@@ -620,7 +636,7 @@ function createPet(agent) {
     previous=next;
   });
   win.once('ready-to-show',()=>{if(!win.isDestroyed()){if(!loadConfig().allHidden)win.showInactive();buildTray()}});
-  win.loadFile(path.join(__dirname, 'renderer', 'pet.html'), { query: { agent, elastic:'1' } });
+  win.loadFile(path.join(__dirname, 'renderer', 'pet.html'), { query: { agent, nametag:hasNameplate(agent)?'1':'0', elastic:'1' } });
 
   let saveTimer = null;
   win.on('moved', () => {
@@ -749,6 +765,7 @@ app.whenReady().then(() => {
     if (!agent) return;
     runtime[agent].point=null;
     runtime[agent].ready = true;
+    e.sender.send('pet:nametag',hasNameplate(agent));
     e.sender.send('pet:feel',feelValues());
     pushRealState(agent);
   });

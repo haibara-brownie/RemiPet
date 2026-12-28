@@ -5,13 +5,21 @@ const params=new URLSearchParams(location.search);
 const labels={codex:'Codex',claude:'Claude',agy:'agy CLI',antigravity:'Antigravity',dsh:'DSH'};
 const agent=Object.hasOwn(labels,params.get('agent'))?params.get('agent'):'claude';
 document.body.classList.add(`agent-${agent}`);
-document.getElementById('nametag').textContent = labels[agent];
+const nametag=document.getElementById('nametag');
+nametag.textContent=labels[agent];
+nametag.hidden=params.get('nametag')==='0';
+window.remiAPI?.onNametag?.(show=>{
+  nametag.hidden=!show;
+  if(!sample && jelly && windowVisible) scheduleDraw();
+});
 
 // —— 气泡 ——
 const bubbleEl = document.getElementById('bubble');
 const bubbleTextEl = document.getElementById('bubble-text');
 
-function setBubble(text, tone) {
+function setBubble(text, tone, mark='') {
+  if(mark){bubbleEl.dataset.mark=mark;bubbleTextEl.dataset.mark=mark}
+  else {delete bubbleEl.dataset.mark;delete bubbleTextEl.dataset.mark}
   bubbleEl.classList.remove('tone-error', 'tone-warn', 'clipped');
   bubbleTextEl.textContent = text || '';
   if (!text) { bubbleEl.classList.remove('show'); return; }
@@ -552,7 +560,9 @@ if (window.remiAPI) {
   window.remiAPI.onUpdate((u) => {
     focusTarget=u.focusTarget||'';
     if (!loading && u.animation) setAnim(u.animation,u.serial,u.since);
-    setBubble(u.bubble || null, u.tone);
+    const mark=u.permission?'审批':u.state==='error'||u.tone==='error'?'出错':
+      u.state==='waiting'?'等待':u.state==='done'?'完成':u.tone==='warn'?'提醒':'';
+    setBubble(u.bubble || null, u.tone, mark);
     setActions(u.permission || null, !!u.canFocus);
     reportSize();
   });

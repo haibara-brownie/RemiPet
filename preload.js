@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('remiAPI', {
+  onNametag: cb=>ipcRenderer.on('pet:nametag',(_,show)=>cb(show)),
   onFeel: cb=>ipcRenderer.on('pet:feel',(_,f)=>cb(f)),
   onPointer: cb => ipcRenderer.on('remi:point', (_, p) => cb(p)),
   onDisplay: cb => ipcRenderer.on('remi:display', () => cb()),
