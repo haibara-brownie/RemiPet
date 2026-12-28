@@ -32,7 +32,8 @@ function icon(size){
 async function main(){
  fs.rmSync(stage,{recursive:true,force:true});
  const source=file=>fs.readFileSync(path.join(root,file));
- for(const key of ['main.js','preload.js','LICENSE','LICENSE-Live2D.md','THIRD-PARTY-NOTICES.md'])copy(key,source(key));
+ const notices=['LICENSE','LICENSE-Live2D.md','THIRD-PARTY-NOTICES.md'];
+ for(const key of ['main.js','preload.js',...notices])copy(key,source(key));
  for(const dir of ['backend','adapter/hook','adapter/backend','adapter/shared','shared','renderer']){
   for(const name of fs.readdirSync(path.join(root,dir))){
    if(!/\.(js|html|css)$/.test(name)&&!['PawTemplate.png','PawTemplate@2x.png','PawWin.png','PawWin16.png'].includes(name))continue;
@@ -49,7 +50,7 @@ async function main(){
  }
  const productName=input?'RemiPet':'RemiPet Check';
  copy('integrity.json',JSON.stringify(index,null,2));
- copy('package.json',JSON.stringify({name:pkg.name,version:pkg.version,description:pkg.description,author:pkg.author,productName,verification:!input,main:input?'main.js':'verify-main.cjs'}));
+ copy('package.json',JSON.stringify({name:pkg.name,version:pkg.version,description:pkg.description,author:pkg.author,license:pkg.license,productName,verification:!input,main:input?'main.js':'verify-main.cjs'}));
  if(target==='start'){
   const electron=require('electron');
   process.exitCode=cp.spawnSync(electron,[stage],{stdio:'inherit'}).status??1;return;
@@ -75,6 +76,14 @@ async function main(){
     copy('notices/Electron.txt',fs.readFileSync(path.join(appOutDir,'LICENSE')));
     copy('notices/LICENSES.chromium.html',fs.readFileSync(path.join(appOutDir,'LICENSES.chromium.html')));
    }
+  },
+  afterPack:async({appOutDir})=>{
+   const {extractFile}=await import('@electron/asar');
+   const archive=path.join(appOutDir,...(mac?[productName+'.app','Contents','Resources']:['resources']),'app.asar');
+   for(const key of notices){
+    if(!extractFile(archive,key).equals(source(key)))throw Error('Packaged notice mismatch: '+key);
+   }
+   if(JSON.parse(extractFile(archive,'package.json')).license!==pkg.license)throw Error('Packaged license mismatch');
   },
   mac:{identity:'-',category:'public.app-category.developer-tools',entitlements:path.join(root,'entitlements.plist'),
    extendInfo:{LSUIElement:true,NSAppleEventsUsageDescription:'仅当点击去回复时定位当前会话的终端或应用。'}},

@@ -1,5 +1,7 @@
 # RemiPet
 
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue)](LICENSE)
+
 RemiPet 是常驻菜单栏或系统托盘的桌面伙伴。内置蕾米会随本机编程助手的活动切换阅读、赶稿、思考、等待、完成等 11 种动作。
 
 ## 0.3.4 · 一眼认出每只蕾米
@@ -159,4 +161,10 @@ macOS 的 Orca、终端和桌面定位依赖客户端版本、安装位置与系
 
 ## 许可
 
-原创代码适用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)，请阅读第 2 条对排除方和传递的限制。代码许可不涵盖美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。LICENSE 附录中不提供安装包的说明针对历史 Spine 版本。0.3.4 的 Release 只提供内置 Live2D 角色的成品与校验文件，不含 Spine Runtime。Git 源码不包含私有模型、SDK 运行库、安装包或签名凭据。
+本项目的原创代码采用 [MIT + No Capture License（MITNC-1.1）](LICENSE)，源码可见。我们希望 AI 企业服务公众，支持开放研究，让更多人受益于技术进步。
+
+许可第 2 条针对利用公开的第三方作品训练模型、又对合法研究或前沿模型访问施加不对等限制的行为。非排除方遵守许可条款即可商用。
+
+代码许可不涵盖角色、美术、模型和 SDK。素材按提供者确认的条件仅可免费分发、不得收费，不含可编辑工程的独立授权。另见 [Live2D 和依赖声明](LICENSE-Live2D.md) 与 [历史 Spine 声明](THIRD-PARTY-NOTICES.md)。
+
+LICENSE 附录中不提供安装包的说明仅针对历史 Spine 版本。0.3.4 仍适用[发布时的许可](https://github.com/haibara-brownie/RemiPet/blob/v0.3.4/LICENSE)，只提供内置 Live2D 角色的成品与校验文件，不含 Spine Runtime。Git 源码不包含私有模型、SDK 运行库、安装包或签名凭据。
