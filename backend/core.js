@@ -42,6 +42,8 @@ class Core extends EventEmitter {
     const sess = this.sessions.get(sid) || {};
     const entering = sess.state !== state || (this.provider==='agy' && body.newAgyTurn===true);
     if (entering || body.emotion) { sess.serial=++this.sequence; sess.since=now; }
+    // The Codex follow-up timer is a hint. Explicit approvals keep waiting priority.
+    sess.followUp = this.provider==='codex' && state==='waiting' && body.followUp===true;
     sess.state = state;
     sess.lastEventMs = now;
     if (body.cwd) sess.cwd = body.cwd;
@@ -146,7 +148,7 @@ class Core extends EventEmitter {
     let winner = null;
     let best = -1;
     for (const sess of this.sessions.values()) {
-      const p = S.STATE_PRIORITY[sess.state] || 0;
+      const p = sess.followUp ? (S.STATE_PRIORITY.idle + S.STATE_PRIORITY.done) / 2 : S.STATE_PRIORITY[sess.state] || 0;
       if (p > best || (p === best && sess.lastEventMs > (winner.lastEventMs || 0))) {
         winner = sess;
         best = p;

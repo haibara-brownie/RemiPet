@@ -308,7 +308,7 @@ class CodexWatcher {
     this.waitTimers.delete(sid);
     if (state === 'done') {
       const t1 = setTimeout(() => {
-        this.send(rec, { state: 'waiting', message: 'Waiting for your input' });
+        this.send(rec, { state: 'waiting', followUp: true, message: 'Waiting for your input' });
         // send 里会 clear,这里重新挂放弃定时器
         const t2 = setTimeout(() => this.send(rec, { state: 'idle' }), WAIT_GIVEUP_MS);
         t2.unref?.();

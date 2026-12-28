@@ -54,3 +54,27 @@ for(const pkg of ['.']){
  assert(Math.max(...peaks)-Math.min(...peaks)<.01);
  console.log(pkg,'PASS 60m boundary, duplicates, privacy, end, no replay, no charges, providers, grip, return, 30-240 Hz',peaks.map(x=>x.toFixed(4)));
 }
+
+require('node:test')('Codex fallback waiting cannot mask another active turn, real requests retain priority',t=>{
+ const assert=require('node:assert/strict');
+ const {Core}=require('../backend/core');
+ const {CodexWatcher}=require('../backend/codex-watch');
+ const core=new Core('codex'),watcher=new CodexWatcher(core);
+ t.after(()=>{watcher.stop();core.dispose()});
+ const a={sid:'first'},b={sid:'second'};
+ t.mock.timers.enable({apis:['setTimeout']});
+ watcher.send(a,{state:'done'});
+ t.mock.timers.tick(11000);
+ assert.equal(core.global().state,'waiting');
+ for(const state of ['thinking','working','done']){
+  watcher.send(b,{state});
+  assert.equal(core.global().state,state);
+ }
+ core.select(a.sid);
+ assert.equal(core.global().state,'waiting');
+ core.select(null);
+ watcher.send(a,{state:'waiting',message:'permission'});
+ watcher.send(b,{state:'working'});
+ assert.equal(core.global().state,'waiting');
+ assert.equal(core.global().terminal.sessionId,a.sid);
+});
