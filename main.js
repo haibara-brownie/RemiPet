@@ -298,6 +298,7 @@ function pushUpdate(agent, u) {
 // 真实状态:claude = core 全局态 + 悬着的权限卡片(卡片优先);codex = 纯 core 全局态
 function buildRealState(agent) {
   const g = runtime[agent].core.global();
+  if(agent==='agy')work?.feeds.get(agent)?.preview.display(g,winSize().w);
   if (agent === 'claude') {
     const card = permissions.first();
     if (card) {
@@ -332,7 +333,7 @@ function feelValues(){
 function preferences(){
  const enabled=agentsCfg(),visible=agentsNow().some(k=>runtime[k].win?.isVisible());
  const wanted=requests();
- return {welcome:welcoming,clients:keys.map(k=>({...work.summary(k),wanted:wanted[k]})),hooks:verification?{claude:{label:'验证包'},google:{label:'验证包'}}:{claude:claudeSetup.status(),google:bridge.status()},feel:feelValues(),enabled,visible,mode:work.mode,status:menu.items[0].label,
+ return {agyReplySummary:work.agyReplySummary,welcome:welcoming,clients:keys.map(k=>({...work.summary(k),wanted:wanted[k]})),hooks:verification?{claude:{label:'验证包'},google:{label:'验证包'}}:{claude:claudeSetup.status(),google:bridge.status()},feel:feelValues(),enabled,visible,mode:work.mode,status:menu.items[0].label,
   scale:winSize().scale,
   scenarios:Object.keys(scenarios),sizes:SIZE_PRESETS,models:null
  };
@@ -389,6 +390,12 @@ function openSettings(){
 function prefCommand(op,arg){
  if(verification&&['googleHook','claudeHook','import'].includes(op))return explain('验证包不修改客户端配置。');
  if(op==='read')return;
+ if(op==='agyReplySummary'&&typeof arg==='boolean'){
+   if(!arg)work.setAgyReplySummary(false);
+   if(!saveConfig({agyReplySummary:arg}))throw Error('save');
+   if(arg)work.setAgyReplySummary(true);
+   return;
+ }
  if(op==='prepared')return settingsReady?.();
  if(op==='client'&&keys.includes(arg?.key)&&typeof arg.on==='boolean')return changeClient(arg.key,arg.on);
  if(op==='clientVisible'&&keys.includes(arg?.key)&&typeof arg.on==='boolean')return toggleAgent(arg.key,arg.on);
@@ -575,6 +582,7 @@ function pointerTick(point) {
 
 // macOS 的遮挡和主动隐藏并不等价。托盘传递明确意图，遮挡由页面可见性处理。
 function setPetVisible(win, visible) {
+  if(!visible&&win===runtime.agy?.win)work?.feeds.get('agy')?.preview.clear();
   setImmediate(publishSettings);
   if (visible) win.showInactive();
   else win.hide();
@@ -631,6 +639,7 @@ function createPet(agent) {
 }
 
 function destroyPet(agent) {
+  if(agent==='agy')work?.feeds.get(agent)?.preview.clear();
   const rt = runtime[agent];
   if (rt.win && !rt.win.isDestroyed()) rt.win.destroy();
   rt.win = null;
@@ -712,7 +721,7 @@ app.whenReady().then(() => {
 
   permissions = createPermissions({ onChange: onPermChange });
 
-  work=new Work({data,rt:runtime,permissions,bridge,notify:buildTray,reset:resetInputs,blocked:explain});
+  work=new Work({data,rt:runtime,permissions,bridge,agyReplySummary:loadConfig().agyReplySummary===true,notify:buildTray,reset:resetInputs,blocked:explain});
   buildTray();
   for(const agent of AGENTS)simulate(agent,'待机');
   pointerTimer=setInterval(()=>pointerTick(),50);

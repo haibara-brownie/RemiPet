@@ -40,7 +40,7 @@ class Core extends EventEmitter {
 
     const state = body.state;
     const sess = this.sessions.get(sid) || {};
-    const entering = sess.state !== state;
+    const entering = sess.state !== state || (this.provider==='agy' && body.newAgyTurn===true);
     if (entering || body.emotion) { sess.serial=++this.sequence; sess.since=now; }
     sess.state = state;
     sess.lastEventMs = now;

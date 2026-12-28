@@ -28,11 +28,17 @@ const {Feed}=require('./clients');
 const names={codex:'Codex',claude:'Claude Code',agy:'agy CLI',antigravity:'Antigravity 桌面',dsh:'DeepSeek Harness'};
 const keys=Object.keys(names);
 class Work {
- constructor({data,rt,permissions,notify,reset,blocked,bridge}){
+ constructor({data,rt,permissions,notify,reset,blocked,bridge,agyReplySummary=false}){
+  this.agyReplySummary=agyReplySummary===true;
   this.dir=path.join(data,'usage');this.rt=rt;this.permissions=permissions;
   this.notify=notify;this.reset=reset;this.blocked=blocked;this.bridge=bridge;this.port=BASE_PORT;
   this.active=new Set();this.recent={};this.feeds=new Map();this.errors={};this.pending=null;
   this.activities=new Set();this.owners=new Map();
+ }
+ setAgyReplySummary(on){
+  this.agyReplySummary=on===true;
+  this.feeds.get('agy')?.preview.set(this.agyReplySummary);
+  this.notify();
  }
  enabled(k){return this.active.has(k)}
  get mode(){
@@ -53,6 +59,7 @@ class Work {
   const list=this.recent[k];
   if(id&&!list.list().some(r=>r.id===id))return this.notify();
   if(k==='claude'&&id)this.permissions.retain(id);
+  this.feeds.get(k)?.preview?.clear();
   this.rt[k].core.select(id);this.notify();
  }
  menus(){
@@ -73,7 +80,8 @@ class Work {
   const core=this.rt[k].core;
   try{
    if(k==='claude'){
-    settings(this.port,path.dirname(this.dir));
+    const checkHook=()=>settings(this.port,path.dirname(this.dir));
+    checkHook();
     const port=readRuntimePort();
     if(port&&port!==this.port)throw Error('原版已有运行端口记录，请先退出原版。');
     const ticket={};this.pending=ticket;this.notify();
@@ -103,7 +111,9 @@ class Work {
     let cycle=0;
     this.guard=setInterval(()=>{
      if(++cycle%15===0){
-      try{settings(this.port)}catch{this.fail(k,'Hook 配置已变化，检查后重试。');return}
+      try{checkHook()}catch(e){
+       this.fail(k,e.message.startsWith('Claude Hook ')?e.message:'无法检查 Claude Hook，请重试。');return
+      }
      }
      const p=readRuntimePort();
      if(p&&p!==this.port)this.fail(k,'检测到原版并行启动，Claude 已停止。');
@@ -114,7 +124,8 @@ class Work {
     this.watcher.recent=this.recent[k];this.watcher.onActivity=()=>this.signal(k);
     this.watcher.start();
    }else{
-    const feed=new Feed(k,core,()=>this.schedule(),{signals:k==='dsh'?null:f=>this.bridge.drain(f)});
+    const feed=new Feed(k,core,()=>this.schedule(),{canShow:()=>this.rt[k]?.ready&&this.rt[k]?.win?.isVisible(),signals:k==='dsh'?null:f=>this.bridge.drain(f)});
+    feed.preview?.set(this.agyReplySummary);
     feed.onActivity=()=>this.signal(k);
     // An exact mirror has a single owner for this connection lifetime.
     feed.claim=(id,seq,at,n,identity)=>{

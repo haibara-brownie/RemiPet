@@ -32,7 +32,7 @@ async function send(op,arg){
  try{
   const r=await window.prefs.send(op,arg);if(id!==seq)return;
   sync(r.state);if(!r.ok)throw Error();
-  $('message').textContent=['feel','defaults','size','agent'].includes(op)?'已保存':'';
+  $('message').textContent=['agyReplySummary','feel','defaults','size','agent'].includes(op)?'已保存':'';
   $('message').className='';
  }catch{$('message').className='error';$('message').textContent='设置未生效，请检查权限或当前模式'}
 }
@@ -90,6 +90,15 @@ function syncClients(v){
    create('span',box).id='detail-'+key;
    const retry=create('button',box,'重试');retry.id='retry-'+key;
    retry.onclick=()=>send('client',{key,on:true});
+   if(key==='agy'){
+    const label=create('label',box);label.className='line reply-option';
+    const text=create('div',label);
+    create('b',text,'显示回复摘要');
+    create('p',text,'含 Orca 中的 agy。开启后会在桌面显示新回复的首句摘录。仅本地处理，投屏时请注意隐私。');
+    const toggle=create('input',label);toggle.type='checkbox';toggle.id='agyReplySummary';toggle.role='switch';
+    toggle.setAttribute('aria-label','显示回复摘要');
+    toggle.onchange=()=>send('agyReplySummary',toggle.checked);
+   }
   }
   const watch=$('watch-'+key);
   watch.checked=c.wanted;watch.disabled=c.pending;
@@ -107,6 +116,7 @@ function syncClients(v){
   }
   hint.dataset.error=c.error;
  }
+ $('agyReplySummary').checked=v.agyReplySummary===true;
  $('stop').disabled=!v.clients.some(c=>c.wanted);
  syncHooks(v);
 }

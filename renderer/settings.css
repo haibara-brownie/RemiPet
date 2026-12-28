@@ -55,6 +55,9 @@ input[type=checkbox]:checked{background:#30af62}input[type=checkbox]:before{cont
 .source-detail{padding:0 4px 13px 0;font-size:12px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
 .source-detail button{margin-left:8px}.session-bar{padding:10px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .session-bar p{margin:0}.session-bar button,#hooks button{white-space:nowrap}
+.reply-option{margin-top:10px;padding-bottom:2px;border-top:1px solid var(--rule);color:var(--text);cursor:pointer}
+.reply-option input{flex-shrink:0;justify-self:end}
+.reply-option b{font-size:13px}
 #hooks summary{cursor:pointer;margin:5px 0 10px;font-weight:550}
 #hooks .line p{max-width:370px}
 @media(max-width:800px){

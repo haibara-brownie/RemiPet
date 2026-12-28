@@ -53,18 +53,24 @@ function newer(a,b){
  if(a.rank!==b.rank)return a.rank>b.rank?a:b;
  return (a.seq??-1)>(b.seq??-1)?a:b;
 }
-function mergeLog(row,info){
+function mergeLog(row,info,file,scope){
+ if(scope){if(row.scope&&row.scope!==scope)row.conflict=true;row.scope=scope}
  row.at=Math.max(row.at,info.at);
- row.turn=Math.max(row.turn,info.turn||0);
+ if(info.turn && (info.turn>row.turn||info.turn===row.turn&&info.turnSeq>(row.turnSeq??-1))){
+  row.turn=info.turn;row.turnSeq=info.turnSeq;
+ }
  for(const [tag,value] of info.usage)row.usage.set(tag,value);
  if(info.event)row.log=newer(row.log,{time:info.eventAt,rank:terminal(info.event)?3:1,
-  event:info.event,final:info.final,seq:info.seq});
+  event:info.event,final:info.final,seq:info.seq,
+  ref:info.answer?.turn?{file,scope,sig:info.sig,...info.answer}:null});
 }
 function resolve(row,md,acp,signal,now){
  let candidate=row.log;
+ // Open alone is not a new turn. Only use it as a busy guard with input.
+ const openTurn=acp?.state==='open'&&row.turn>0&&acp.at>=row.turn-1000;
  // DONE refers to a planner step. Require a fresh idle summary, no tool
  // call, and no currently running ACP turn before inferring completion.
- if(candidate?.final&&md.status==='CASCADE_RUN_STATUS_IDLE'&&!md.busy&&
+ if(candidate?.final&&md.status==='CASCADE_RUN_STATUS_IDLE'&&!md.busy&&!openTurn&&
     md.modified>=row.at&&md.modified<=now+60000&&
     !(acp?.state==='running'&&acp.at>=row.turn)&&
     !(signal&&signal.time>candidate.time&&!terminal(signal.event))){
@@ -92,19 +98,28 @@ function resolve(row,md,acp,signal,now){
 function emit(feed,id,row,next){
  if(!next)return;
  const prior=feed.delivered.get(id);
+ const fresh=feed.key==='agy'&&prior&&row.turn>0&&
+  (row.turn>prior.time||row.turn===prior.time&&row.turnSeq>(prior.inputSeq??Infinity));
+ next={...next,inputSeq:row.turnSeq};
  if(prior){
-  if(newer(prior,next)===prior)return;
-  if(next.time===prior.time&&next.event.state===prior.event.state&&next.event.tool_name===prior.event.tool_name)return;
+  if(!fresh&&newer(prior,next)===prior)return;
+  if(!fresh&&next.time===prior.time&&next.event.state===prior.event.state&&next.event.tool_name===prior.event.tool_name)return;
   // Repeated Stop, summary refresh and late copies must not restart the
   // one-shot timer. A subsequent user input starts a fresh turn.
-  if(terminal(prior.event)&&row.turn<=prior.time){
+  if(!fresh&&terminal(prior.event)&&row.turn<=prior.time){
    if(next.event.state===prior.event.state||next.inferred||next.time===prior.time&&next.rank<=prior.rank)return;
    if(next.final&&row.turn>0)return;
   }
  }
  feed.delivered.set(id,next);
  if(next.time<feed.started||next.inferred&&row.log.time<feed.started)return;
- feed.push(id,next.event,next.cwd);
+ if(feed.preview?.pending?.id===id){
+  feed.preview.pending=null;
+  // An identical status phrase must still replace the previous excerpt.
+  feed.core.lastEmitted=null;
+ }
+ feed.push(id,next.event,next.cwd,!!fresh);
+ if(next.event.state==='done')feed.preview?.completed(id,next);
 }
 async function scan(feed,force,{files,parse,meta,acpActivity,summaries}){
  const now=Date.now(),today=day(now);
@@ -149,11 +164,14 @@ async function scan(feed,force,{files,parse,meta,acpActivity,summaries}){
     metadata.set(id,{...md,...scoped,nested:scoped.nested||md.nested});
    }
   }
-  mergeLog(row(id),info);
+  mergeLog(row(id),info,file,scope);
  }
  if(feed.stopped)return;
  for(const f of feed.sources.keys())if(!active.has(f))feed.sources.delete(f);
- for(const [id,v]of acp)if(metadata.get(id)?.unique)row(id).at=Math.max(row(id).at,v.at);
+ for(const [id,v]of acp){
+  if(!metadata.get(id)?.unique||!['running','settled'].includes(v.state))continue;
+  row(id).at=Math.max(row(id).at,v.at);
+ }
  for(const [id,v]of feed.live){
   if(v.scope&&(!metadata.get(id)?.unique||!sources.some(s=>s.scope===v.scope&&s.id===id)))continue;
   const r=row(id);r.at=Math.max(r.at,v.time);r.signal=v;
@@ -189,6 +207,8 @@ async function scan(feed,force,{files,parse,meta,acpActivity,summaries}){
  }
  for(const id of feed.delivered.keys())if(!rows.has(id)&&now-feed.delivered.get(id).time>=hour)feed.delivered.delete(id);
  for(const {r,next}of pending.sort((a,b)=>a.next.time-b.next.time))emit(feed,r.id,r,next);
+ await feed.preview?.reconcile(rows,metadata,safe);
+ if(feed.stopped)return;
  feed.cache=rows;
  const count=feed.recent.list().length;
  const state=errors?'有记录暂时无法读取':count?'已接入 · 最近一小时 '+count+' 个会话':!fs.existsSync(feed.root)?'尚无本机记录目录':'已接入 · 最近一小时暂无活动';

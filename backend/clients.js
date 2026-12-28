@@ -2,6 +2,7 @@
 const fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFile}=require('node:child_process');
 const {createInterface}=require('readline'),{Recent,HOUR}=require('./recent'),{caption}=require('./titles');
 const googleFeed=require('./google-feed');
+const {ReplyPreview,metadata}=require('./agy-summary');
 const names={agy:'agy CLI',antigravity:'Antigravity',dsh:'DeepSeek Harness'};
 const ids=Object.keys(names),valid=id=>typeof id==='string'&&/^(?:[a-z0-9_]{1,16}-)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 const day=t=>new Date(t).toDateString();
@@ -88,14 +89,14 @@ async function parse(file,id,key,now=Date.now(),session={}){
  }else stream=fs.createReadStream(file,{flags:fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0)});
  session.stream=stream;
  const info={id,at:0,seq:-1,title:'',cwd:'',tokens:0,usage:new Map(),hasUsage:false,seen:new Set()};
- let header=!dsh;
+ let header=!dsh,lineNumber=0;
  try{
   for await(const line of createInterface({input:stream,crlfDelay:Infinity})){
-   if(session.stopped)break;
+   lineNumber++;if(session.stopped)break;
    if(line.length>8388608)continue;
    // Do not join messages or keep tool arguments, prompts, responses or credentials.
    if(dsh&&!/^\s*\{\s*"type"\s*:\s*"(?:session|session\/title|step\/start|turn\/(?:start|end)|user\/message|assistant\/message|approval\/(?:asked|decided)|tool\/(?:call|result)|context\/compaction|compaction\/start)"/.test(line))continue;
-   let row;try{row=JSON.parse(line)}catch{continue}
+   let row;try{row=key==='agy'?metadata(line):JSON.parse(line)}catch{continue}
    if(dsh&&row.type==='session'){
     if(row.id!==id||row.version!==4||row.delegationDepth>0||row.parentSessionId)return null;
     header=true;info.cwd=row.cwd;continue
@@ -112,10 +113,12 @@ async function parse(file,id,key,now=Date.now(),session={}){
     if(n!==null&&day(at)===day(now)&&!info.usage.has(key)){
      info.usage.set(key,{n,seq,at});info.tokens+=n;info.hasUsage=true;
     }
-    if(row.type==='USER_INPUT')info.turn=Math.max(info.turn||0,at);
+    if(row.type==='USER_INPUT'&&at>=(info.turn||0)){info.turn=at;info.turnSeq=seq}
     if(event&&(!info.event||at>info.eventAt||at===info.eventAt&&seq>=info.seq)){
-     info.event=event;info.seq=seq;info.eventAt=at;
+     info.event=event;info.seq=seq;info.eventAt=at;info.line=lineNumber;
      info.final=row.type==='PLANNER_RESPONSE'&&row.status==='DONE'&&!(row.tool_calls?.length);
+     if(info.final)info.answer={at,seq,line:lineNumber,turn:info.turn,turnSeq:info.turnSeq};
+     else if(row.type!=='FINISH')info.answer=null;
     }
     info.at=Math.max(info.at,at);
     continue;
@@ -152,8 +155,10 @@ async function meta(home,root,key,keys){
   const agent=key==='agy'?'antigravity':'dsh';
   const db=path.join(home,'Library/Application Support/Orca/agent-session-domain.db');
   if(!googleFeed.safe(home,db))continue;
-  const rows=await sql(db,`select json_extract(h.value,'$.handle.nativeId') as id,max(json_extract(r.record_json,'$.conversationName')) as title,count(distinct r.session_id) as count from agent_session_records r,json_each(r.record_json,'$.providerHandleChain') h where json_extract(r.record_json,'$.provider')='${agent}' and json_extract(h.value,'$.handle.agent')='${agent}' and json_extract(h.value,'$.handle.transport')='acp' and json_extract(h.value,'$.handle.nativeId') in (${quoted}) group by id`);
-  for(const row of rows)result.set(row.id,{...result.get(row.id),orca:true,unique:row.count===1,alias:row.count===1?caption(row.title):''});
+  // json_each exposes its own id column. GROUP BY id would merge unrelated handles.
+  const native="lower(json_extract(h.value,'$.handle.nativeId'))";
+  const rows=await sql(db,`select ${native} as native_key,max(json_extract(r.record_json,'$.conversationName')) as title,count(distinct r.session_id) as count from agent_session_records r,json_each(r.record_json,'$.providerHandleChain') h where json_extract(r.record_json,'$.provider')='${agent}' and json_extract(h.value,'$.handle.agent')='${agent}' and json_extract(h.value,'$.handle.transport')='acp' and ${native} in (${quoted.toLowerCase()}) group by ${native}`);
+  for(const row of rows)result.set(row.native_key,{...result.get(row.native_key),orca:true,unique:row.count===1,alias:row.count===1?caption(row.title):''});
  }
  return result;
 }
@@ -179,17 +184,19 @@ class Feed{
   this.signals=options.signals;this.cache=new Map();this.recent=new Recent(key,notify);
   this.live=new Map();this.pending=new Map();this.meta=new Map();this.stopped=false;
   this.ledger=new Map();this.sources=new Map();this.delivered=new Map();
-  this.acp=new Map();this.started=Date.now();this.state='正在读取本机记录';this.lastMeta=0;
+  this.acp=new Map();this.started=Date.now();
+  if(key==='agy')this.preview=new ReplyPreview(this,options.canShow||(()=>false));
+  this.state='正在读取本机记录';this.lastMeta=0;
  }
  start(){this.scan();this.timer=setInterval(()=>this.scan(),2500);this.timer.unref?.()}
  stop(){
-  this.stopped=true;clearInterval(this.timer);clearTimeout(this.leaseTimer);this.stream?.destroy();
+  this.stopped=true;this.preview?.clear();clearInterval(this.timer);clearTimeout(this.leaseTimer);this.stream?.destroy();
   this.recent.close();this.core.selectedId=null;this.core.sessions.clear();this.core.poke();
   this.ledger.clear();this.sources.clear();this.delivered.clear();this.acp.clear();this.cache.clear();this.live.clear();this.pending.clear();
  }
  pick(id){
   if(this.stopped||id&&!this.recent.list().some(r=>r.id===id))return;
-  this.core.select(id);this.notify()
+  this.preview?.clear();this.core.select(id);this.notify()
  }
  menu(){
   return {label:names[this.key]+' · 监听会话',submenu:this.recent.menu(this.core,id=>this.pick(id),()=>this.scan(true))};
@@ -202,10 +209,12 @@ class Feed{
   r.origin=md.orca?'Orca':names[this.key];
   r.title=md.alias||md.title||title||r.title;
  }
- push(id,event,cwd){
+ push(id,event,cwd,newAgyTurn=false){
   if(this.stopped||!event||this.meta.get(id)?.nested)return;
   this.onActivity?.();
   const terminal={provider:this.key,sessionId:id,kind:this.meta.get(id)?.orca?'orca':this.key};
+  // Never forward untrusted optional fields from the Google signal spool.
+  if(this.key==='agy')event={state:event.state,tool_name:event.tool_name==='Bash'?'Bash':'Read',newAgyTurn};
   this.core.handleEvent({...event,session_id:id,cwd,terminal});
  }
  signal(v){
